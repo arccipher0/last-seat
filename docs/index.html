@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#100b0a" />
+    <title>Last Seat · For Mamá</title>
+    <meta name="description" content="Choose a seat in Lumen Hall. Play thirteen notes and a carved guitarist will follow your timing into a duet." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Last Seat · For Mamá" />
+    <meta property="og:description" content="Choose a seat in Lumen Hall. Play thirteen notes and a carved guitarist will follow your timing into a duet." />
+    <meta property="og:url" content="https://arccipher0.github.io/last-seat/" />
+    <meta property="og:image" content="https://arccipher0.github.io/last-seat/card.jpg" />
+    <meta property="og:image:alt" content="A carved guitarist in red beneath a gilded arch and a crescent moon." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="./mark.svg" />
+    <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./live.css" />
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M2 12h19M14 5l7 7-7 7" /></symbol>
+      <symbol id="book" viewBox="0 0 24 24">
+        <path d="M12 6C8 3 5 4 2 4v15c4-.8 7-.4 10 1.4 3-1.8 6-2.2 10-1.4V4c-3 0-6-1-10 2v14" />
+      </symbol>
+      <symbol id="headset" viewBox="0 0 24 24">
+        <path d="M3 16v-4a9 9 0 1118 0v4M3 13q-1 7 4 7V12zM21 13q1 7-4 7v-8z" />
+      </symbol>
+      <symbol id="repeat" viewBox="0 0 24 24">
+        <path d="M4 10a8.5 8.5 0 118 11 8.6 8.6 0 01-8-6M4 4v6h6" />
+      </symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19L19 5" /></symbol>
+      <symbol id="check" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6" stroke-width="2.8" /></symbol>
+      <symbol id="down" viewBox="0 0 24 24"><path d="M12 2v14M6 10l6 6 6-6M3 17v4h18v-4" /></symbol>
+    </svg>
+    <main>
+      <section class="stage" aria-label="Seat preview">
+        <div id="scene">
+          <picture data-camera="F9"
+            ><source media="(max-aspect-ratio: 4/5)" srcset="./views/F9-tall.webp" />
+            <img
+              fetchpriority="high"
+              src="./views/F9-wide.webp"
+              alt="A carved guitarist in a scarlet gown beneath a gilded fan, seen from F9."
+          /></picture>
+          <picture data-camera="A3" aria-hidden="true"
+            ><source media="(max-aspect-ratio: 4/5)" data-srcset="./views/A3-tall.webp" />
+            <img
+              fetchpriority="low"
+              data-src="./views/A3-wide.webp"
+              alt="A low-angle close view of the carved performer and guitar from A3."
+          /></picture>
+          <canvas id="air" aria-hidden="true"></canvas>
+        </div>
+        <canvas
+          id="live"
+          role="img"
+          aria-label="A carved guitarist in a scarlet gown performs inside a 3D concert hall. Drag to explore and pinch to zoom."
+        ></canvas>
+        <header>
+          <div class="brand"><img src="./mark.svg" alt="" />Last Seat</div>
+          <nav class="modes" aria-label="Explore the performance">
+            <button data-go="seat">
+              <svg viewBox="0 0 24 24">
+                <path
+                  d="M5 13V6Q5 2 12 2T19 6V13M5 16H19M5 20V13Q4 10 2 12V18Q2 20 5 20H19Q22 20 22 18V12Q20 10 19 13V20M6 20V22M18 20V22"
+                /></svg
+              >Seats
+            </button>
+            <button data-go="orbit">
+              <svg viewBox="0 0 24 24">
+                <circle cx="12" cy="11" r="4" />
+                <path d="M18 8C25 11 22 17 12 17C1 17-2 11 6 8M10 14L13 17 10 20" /></svg
+              >Stage
+            </button>
+            <button data-go="trace">
+              <svg viewBox="0 0 24 24">
+                <path d="M3 4V20M21 4V20M12 4L3 10 12 20 21 10ZM12 4V20" /></svg
+              >Sound paths
+            </button>
+            <button data-go="strings">
+              <svg viewBox="0 0 24 24"><path d="M2 5H22M2 12Q12 7 22 12M2 19H22" /></svg>Play guitar
+            </button>
+          </nav>
+          <div class="house">
+            <button id="dedication" aria-label="Watch For Mamá, a one-minute dedication">
+              <svg viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M10 8v8l6-4z" fill="currentColor" /></svg
+              >For Mamá <small>1:00</small></button
+            ><button id="program" aria-label="Program">
+              <svg><use href="#book" /></svg><span>Program</span>
+            </button>
+          </div>
+        </header>
+        <section id="screening" aria-label="For Mamá">
+          <span hidden id="duetName">Your melody &amp; Elena’s bass</span
+          ><button id="chairs">
+            <svg><use href="#arrow" /></svg> Seats
+          </button>
+          <button id="pauseFilm">Pause</button>
+          <input
+            type="range"
+            id="seek"
+            aria-label="Time in the dedication"
+            min="0"
+            max="60"
+            step=".1"
+            value="0"
+          />
+          <button id="ear" title="Switch listening seat"></button>
+          <span id="cinemaTime"></span>
+          <button id="response" hidden>
+            Play the melody <svg><use href="#arrow" /></svg>
+          </button>
+          <span id="inscription" role="status"></span>
+        </section>
+        <div class="intro">
+          <div class="eyebrow"><i></i>Elena Vela &nbsp;·&nbsp; Classical guitar</div>
+          <h1>Gran <em>Vals</em></h1>
+          <div class="date">Lumen Hall <span>·</span> Fri, Apr 16 <span>·</span> 7:30 PM</div>
+          <button id="original" hidden>Return to Gran Vals</button>
+          <div class="transport">
+            <button id="listen">
+              <span class="disc"
+                ><svg viewBox="0 0 60 60">
+                  <circle cx="30" cy="30" r="29" pathLength="100" id="progress" />
+                  <path id="play" d="M25 20L41 30 25 40Z" />
+                  <path id="pause" d="M23 21h5v18h-5zm9 0h5v18h-5z" /></svg
+              ></span>
+              <span
+                ><strong id="verb">Listen from F9</strong
+                ><small id="hint"
+                  ><svg><use href="#headset" /></svg>Headphones · Simulated acoustics</small
+                ></span
+              >
+            </button>
+            <button
+              id="replay"
+              title="Replay from the beginning"
+              aria-label="Replay from the beginning"
+              hidden
+            >
+              <svg><use href="#repeat" /></svg>
+            </button>
+          </div>
+        </div>
+        <nav id="lenses" aria-label="Stage close-ups">
+          <button data-focus="wide">Full view</button>
+          <button data-focus="portrait">Portrait</button
+          ><button data-focus="bridge">Plucking hand</button>
+          <button data-focus="neck">Fretboard</button>
+        </nav>
+        <div id="cue"></div>
+        <section id="lesson" aria-label="Play the guitar"></section>
+        <div id="rays"></div>
+        <div id="viewnote" role="status"></div>
+      </section>
+      <footer>
+        <div class="caption">
+          <span id="count">Two seats left</span
+          ><span id="prompt">Switch seats to hear the difference</span
+          ><span class="fees">All prices include fees</span>
+        </div>
+        <section class="stock slip" aria-label="Choose a seat">
+          <div class="diagram" aria-hidden="true"><svg id="plan" viewBox="0 0 140 82"></svg></div>
+          <div id="choices" role="group" aria-label="Compare seats">
+            <button data-seat="A3" aria-pressed="false">
+              <span class="number">A3</span>
+              <span class="details"><b>Front left</b><small>2 steps</small></span>
+              <span class="price">$48</span
+              ><span class="radio"
+                ><svg><use href="#check" /></svg
+              ></span>
+            </button>
+            <button data-seat="F9" aria-pressed="true">
+              <span class="number">F9</span>
+              <span class="details"><b>Under balcony</b><small>Step-free</small></span>
+              <span class="price">$36</span
+              ><span class="radio"
+                ><svg><use href="#check" /></svg
+              ></span>
+            </button>
+          </div>
+          <div class="buy">
+            <button class="primary" id="review">
+              <span>Reserve F9</span><svg><use href="#arrow" /></svg>
+            </button>
+            <small>Demo · no charge<span class="included">Fees included</span></small>
+          </div>
+        </section>
+      </footer>
+    </main>
+    <dialog id="info" aria-labelledby="about">
+      <article class="stock sheet">
+        <button class="close" aria-label="Close program">
+          <svg><use href="#close" /></svg>
+        </button>
+        <div class="eyebrow">Lumen Hall &nbsp; / &nbsp; Program</div>
+        <h2 id="about">Gran <em>Vals</em></h2>
+        <p><strong>Elena Vela</strong> · Classical guitar<br />Friday, April 16, 2027 · 7:30 PM</p>
+        <hr />
+        <h3>From your seat</h3>
+        <p>
+          You’re listening in on Elena’s final rehearsal. In the front row, listen for fingers
+          moving along the strings. Under the balcony, follow the last note of each phrase as it
+          fades into the hall.
+        </p>
+        <p>
+          Switch seats while the music plays. Use the replay arrow to compare the opening notes.
+        </p>
+        <hr />
+        <div class="guide">
+          <h3>For Mamá</h3>
+          <p>
+            Elena saved a seat in the front row. Follow her dedication for one minute, or play the
+            opening phrase yourself and choose Hear our duet. She’ll add the bass notes and finish
+            the waltz.
+          </p>
+          <h3>On stage</h3>
+          <p>
+            Drag to walk around Elena. Pinch or scroll to move closer. Play guitar lets you pull the
+            strings yourself. Try the opening or make up a tune and hear Elena play it back from
+            either seat.
+          </p>
+          <p>
+            In Sound paths, the dots travel at one twentieth the speed of sound. The music plays at
+            full speed. The gold line goes straight to you. The other lines bounce off the walls.
+          </p>
+          <hr />
+        </div>
+        <h3>The recording</h3>
+        <p id="motif" hidden>
+          That first phrase became the Nokia ringtone. You heard bars 13–16 of the original waltz.
+        </p>
+        <p>
+          Francisco Tárrega’s <em>Gran Vals</em>, performed by <strong>Joni Ikäläinen</strong>.
+          Excerpt from the 2024
+          <a href="./music/CREDITS.md" target="_blank" rel="noopener">CC0 recording</a>.
+        </p>
+        <p class="fine">
+          An illustrative spatial mix for a fictional hall and recital. The carved performer follows
+          an interpretation of the recording. String and finger choices are approximate. Tickets are simulated in this tab. No payment or server reservation.
+        </p>
+      </article>
+    </dialog>
+    <dialog id="box" aria-labelledby="boxTitle">
+      <article class="stock sheet">
+        <button class="close" aria-label="Close box office">
+          <svg><use href="#close" /></svg>
+        </button>
+        <div class="eyebrow">Lumen Hall &nbsp; / &nbsp; Box office</div>
+        <h2 id="boxTitle">Your seat</h2>
+        <div id="summary">
+          <p>Gran Vals · Elena Vela, classical guitar<br />Friday, April 16, 2027 · 7:30 PM</p>
+          <hr />
+          <div class="line">
+            <span class="number"></span>
+            <div><b></b><small></small></div>
+          </div>
+          <hr />
+          <div class="total">Total including fees <b></b></div>
+        </div>
+        <p role="status" id="report"></p>
+        <button id="confirm" class="primary">Confirm reservation</button>
+        <small class="demo">In this tab only · Demo · no charge</small>
+      </article>
+    </dialog>
+    <dialog id="receipt" aria-labelledby="received">
+      <div class="tray">
+        <button class="close" aria-label="Close ticket">
+          <svg><use href="#close" /></svg>
+        </button>
+        <h2 id="received">Your ticket</h2>
+        <div class="slot">
+          <div class="print">
+            <canvas id="paper" width="1080" height="1320" role="img"></canvas>
+          </div>
+        </div>
+        <div class="actions">
+          <button id="save">
+            <svg><use href="#down" /></svg>Download ticket</button
+          ><button id="reset">Try again</button>
+        </div>
+      </div>
+    </dialog>
+  </body>
+</html>
