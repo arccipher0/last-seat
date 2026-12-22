@@ -1,0 +1,5 @@
+node_modules/
+*.sqlite*
+private/
+.DS_Store
+node_modules
