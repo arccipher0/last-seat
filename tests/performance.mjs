@@ -8,7 +8,10 @@ server.listen(0, '127.0.0.1')
 await once(server, 'listening')
 const dir = 'private/live/test'
 mkdirSync(dir, { recursive: true })
-const b = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--ignore-gpu-blocklist'] })
+const b = await chromium.launch({
+  channel: 'chrome',
+  args: ['--enable-gpu', '--ignore-gpu-blocklist'],
+})
 const errors = []
 try {
   const p = await b.newPage({
@@ -116,6 +119,15 @@ try {
   assert.match(await prompt(), /^2 notes/)
   await tap('#tune')
   await shot('lesson-tiny')
+  for (const s of [0, 1, 2, 3, 4, 5]) {
+    const b = p.locator('[data-string="' + s + '"]')
+    assert.equal(await b.getAttribute('aria-keyshortcuts'), String(6 - s))
+    assert.ok((await b.getAttribute('aria-label')).startsWith('String ' + (6 - s) + ', '))
+  }
+  await p.keyboard.press('6')
+  assert.match(await prompt(), /1 \/ 13/)
+  await p.keyboard.press('1')
+  assert.match(await prompt(), /2 \/ 13/)
   await p.keyboard.press('Escape')
   await wait(1250)
   await shot('seat-tiny')
@@ -127,6 +139,14 @@ try {
   await shot('a3-tiny')
   await resize(1360, 875)
   await wait(320)
+  // The plan dots share the state and availability of the large seat cards.
+  await p.click('#plan [data-marker=F9]')
+  assert.equal(await p.getAttribute('body', 'data-current'), 'F9')
+  const spot = await pos('#plan [data-marker=A3]')
+  await p.touchscreen.tap(spot.x + spot.width + 6, spot.y + spot.height / 2)
+  assert.equal(await p.getAttribute('body', 'data-current'), 'A3')
+  assert.equal(await p.getAttribute('[data-seat=A3]', 'aria-pressed'), 'true')
+  assert.equal(await p.getAttribute('#plan [data-marker=A3]', 'data-location'), 'active')
   await go('orbit')
   await p.mouse.move(420, 402)
   await p.mouse.down()
@@ -153,6 +173,18 @@ try {
   await tap('#confirm')
   await is('#receipt[open]')
   await shot('receipt')
+  assert.match(await p.innerText('#received'), /A3/)
+  // The ticket restores the listening seat the server actually confirmed,
+  // even after another comparison. A film must not create another booking.
+  await tap('#receipt .close')
+  await tap('[data-seat=F9]')
+  await tap('#review')
+  await tap('#watch')
+  await is('body[data-mode=dedication][data-audio=playing]')
+  assert.equal(await p.getAttribute('body', 'data-current'), 'A3')
+  assert.equal(await p.innerText('#ear'), 'A3')
+  await tap('#chairs')
+  await tap('#review')
   assert.match(await p.innerText('#received'), /A3/)
   assert.deepEqual(errors, [])
   await p.click('#reset')

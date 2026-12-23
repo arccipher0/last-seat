@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { notes } from '../public/live/score.js'
 import { compile, sample } from '../public/live/fingering.js'
-import { fretY, stringX } from '../public/live/guitar.js'
+import { fretY, stringX, actionZ, stringRadius, soundingZ } from '../public/live/action.js'
 import * as T from '../public/vendor/three.module.min.js'
+import { shell } from '../public/live/guitar.js'
 import { createPlayer } from '../public/live/player.js'
 
 const chart = compile(notes)
@@ -25,10 +26,11 @@ function checkAttack(chart, note) {
   if (f) {
     assert.equal(stop(q, s)?.f, f, `Missing fret ${f} on ${s} at ${t}`)
     const frame = chart.left.findLast((a) => a.t <= t)
-    const i = frame.slots.findIndex((n) => n?.courses.includes(s))
+    const i = frame.slots.findIndex((n) => n?.f === f && n.courses.includes(s))
     const pad = q.slots[i]
     assert.ok(pad.y > fretY(f) && pad.y < fretY(f - 1))
-    near(pad.z, 0.0114)
+    const course = frame.slots[i].s
+    near(pad.z, soundingZ(course, pad.y, q.courses[course]) + stringRadius(course), 0.00001)
     if (!pad.bar) near(pad.x, stringX(s, pad.y))
   } else
     assert.ok(
@@ -43,7 +45,8 @@ test('every attack of Gran Vals loads, sounds and releases the intended course',
     const load = sample(chart, n.t - 0.022).contacts.find((c) => c.s === n.s)
     const hit = sample(chart, n.t).releases[n.s]
     near(load.x - stringX(n.s, load.y), 0.5 * (hit.x - stringX(n.s, hit.y)))
-    near(load.z, 0.016 + 0.5 * (hit.z - 0.016))
+    const grip = sample(chart, n.t - 0.022).courses[n.s]
+    near(load.z, soundingZ(n.s, load.y, grip) - 0.000325)
     assert.ok(!sample(chart, n.t + 0.001).contacts.some((c) => c.s === n.s))
   }
 })
@@ -102,6 +105,16 @@ test('both articulated hands reach the strings throughout the performance', () =
     guitar = new T.Group()
   scene.add(guitar)
   const player = createPlayer(scene, guitar)
+  const palm = scene.getObjectByName('Fretting palm')
+  const contour = shell().getPoints(200)
+  const outline = new Float64Array(160)
+  // Upper envelope of the bout, rounded outward to millimetre columns.
+  for (const p of contour)
+    if (p.y > 0) {
+      const col = Math.floor(Math.abs(p.x) * 1000)
+      outline[col] = Math.max(outline[col], p.y)
+    }
+  const vertex = new T.Vector3()
   const parts = ['Finger pads', 'Inset knuckles', 'Boxwood phalanges'].map((name) =>
     scene.getObjectByName(name),
   )
@@ -114,6 +127,19 @@ test('both articulated hands reach the strings throughout the performance', () =
     const t = i / 60
     player.update(t, true, notes, t, null)
     scene.updateMatrixWorld(true)
+    if (palm.position.y < 0.21) {
+      for (const part of palm.children) {
+        const pos = part.geometry.attributes.position
+        for (let j = 0; j < pos.count; j++) {
+          vertex.fromBufferAttribute(pos, j).applyMatrix4(part.matrix).applyMatrix4(palm.matrix)
+          if (vertex.z < 0.002)
+            assert.ok(
+              vertex.y > outline[Math.floor(Math.abs(vertex.x) * 1000)] + 0.002,
+              `Palm in upper bout at ${t}`,
+            )
+        }
+      }
+    }
     for (const obj of parts) assert.ok(obj.instanceMatrix.array.every(Number.isFinite))
     const pads = Array.from({ length: 10 }, (_, i) => pos(parts[0], i))
     for (let j = 0; j < 10; j++)
@@ -151,4 +177,20 @@ test('a take carries the touch point back to the wrist and the released string',
     near(hit.contacts[0].y, rest.contacts[0].y + hit.wrist)
     checkAttack(played, n)
   }
+})
+
+test('leaving free play eases the palms back before picking resumes', () => {
+  const scene = new T.Scene(),
+    guitar = new T.Group()
+  scene.add(guitar)
+  const player = createPlayer(scene, guitar)
+  const palms = ['Picking palm', 'Fretting palm'].map((name) => scene.getObjectByName(name))
+  for (let i = 0; i < 60; i++)
+    player.update(4, false, notes, i / 60, { s: 3, f: 0, age: 99, manual: [], v: 0 })
+  const start = palms.map((o) => o.position.clone())
+  player.update(4, false, notes, 1, null)
+  for (const [j, p] of palms.entries()) assert.ok(p.position.distanceTo(start[j]) < 0.014)
+  assert.deepEqual(guitar.userData.contacts, [])
+  for (let i = 1; i <= 18; i++) player.update(4, false, notes, 1 + i / 60, null)
+  assert.ok(palms[0].position.distanceTo(start[0]) > 0.11)
 })
