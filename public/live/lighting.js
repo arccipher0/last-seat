@@ -31,17 +31,20 @@ export function lighting(scene, renderer) {
     scene.add(light, light.target)
     return light
   }
-  const key = spot(-1.9, 5.6, 2.5, 0xffd5ac, 102, 0.34)
+  const key = spot(-1.9, 5.6, 2.5, 0xffd5ac, 99, 0.34)
   key.castShadow = true
+  // Fit the cone to the moving silhouette, including the train, so
+  // the guitar and hands have about a millimetre per shadow texel.
   key.shadow.mapSize.set(1536, 1536)
   Object.assign(key.shadow.camera, { near: 3, far: 7 })
-  Object.assign(key.shadow, { bias: -0.00012, normalBias: 0.0024, radius: 1.7 })
+  Object.assign(key.shadow, { bias: -0.000175, normalBias: 0, focus: 0.56 })
   spot(1.8, 4, -1.3, 0xffaa60, 53, 0.59)
   spot(2, 2.5, 0.6, 0xadd0ff, 5, 0.8)
   const points = new T.BufferGeometry(),
     pos = []
-  for (let i = 0; i < 920; i++)
-    pos.push(Math.random() * 4 - 2, Math.random() * 4, Math.random() * 3 - 1.3)
+  let seed = 45761
+  const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
+  for (let i = 0; i < 920; i++) pos.push(random() * 4 - 2, random() * 4, random() * 3 - 1.3)
   points.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   const dust = new T.Points(
     points,
@@ -67,9 +70,8 @@ export function lighting(scene, renderer) {
     }),
   )
   scene.add(dust)
-  return (t, energy) => {
+  return (t) => {
     dust.material.uniforms.t.value = t
     dust.material.uniforms.scale.value = renderer.domElement.height * 0.0027
-    key.intensity = 98 + energy * 4
   }
 }

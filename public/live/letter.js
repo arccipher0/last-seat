@@ -1,6 +1,9 @@
 import * as T from '../vendor/three.module.min.js'
+import { cutRose, surface } from './rose.js'
 import { chairX } from '../room.js'
 const { PI, sin, cos, pow } = Math
+export const page = { width: 0.217, depth: 0.26, x: -0.036, z: 0.022, yaw: 0.102 }
+const velvetSpan = 0.48
 // A small pen alphabet. End strokes dovetail at the next letter's upstroke.
 const nib = {
   M: [
@@ -30,7 +33,74 @@ const nib = {
   E: [29, 'M28 -31 C36 -48 -6 -39 15 -22 C30 -28 -4 -20 3 -5 Q9 6 30 -6'],
   ' ': [15, ''],
 }
-function stationery() {
+// Project the still life directly onto the two supporting surfaces. Only the
+// soft silhouettes are painted. There are no transparent planes to sort.
+function contact(c, layers, width, height, paper = false) {
+  const sizeX = paper ? page.width : velvetSpan
+  const sizeZ = paper ? page.depth : velvetSpan
+  c.save()
+  c.translate(width / 2, height / 2 - height * 2)
+  c.scale(width / sizeX, height / sizeZ)
+  if (paper) {
+    c.rotate(page.yaw)
+    c.translate(-page.x, -page.z)
+  }
+  c.shadowOffsetY = height * 2
+  c.lineJoin = c.lineCap = 'round'
+  c.fillStyle = c.strokeStyle = '#000'
+  for (const layer of layers) {
+    const { points, width: line, blur, alpha } = layer
+    c.shadowBlur = (blur * width) / sizeX
+    c.shadowColor = 'rgba(22, 3, 10, ' + alpha + ')'
+    c.beginPath()
+    for (const [i, [x, z]] of points.entries()) {
+      const px = x + blur * 0.25,
+        pz = z - blur * 0.26
+      if (i) c.lineTo(px, pz)
+      else c.moveTo(px, pz)
+    }
+    if (line) {
+      c.lineWidth = line
+      c.stroke()
+    } else {
+      c.closePath()
+      c.fill()
+    }
+  }
+  c.restore()
+}
+function velvetMap(shadows) {
+  const canvas = document.createElement('canvas')
+  const size = 768
+  canvas.width = canvas.height = size
+  const c = canvas.getContext('2d')
+  c.fillStyle = '#fff'
+  c.fillRect(0, 0, size, size)
+  const points = [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ].map(([i, j]) => {
+    const x = (i * page.width) / 2,
+      z = (j * page.depth) / 2
+    return [
+      x * cos(page.yaw) + z * sin(page.yaw) + page.x,
+      z * cos(page.yaw) - x * sin(page.yaw) + page.z,
+    ]
+  })
+  contact(
+    c,
+    [{ points, blur: 0.011, alpha: 0.47 }, { points, blur: 0.003, alpha: 0.72 }, ...shadows],
+    size,
+    size,
+  )
+  const map = new T.CanvasTexture(canvas)
+  map.colorSpace = T.SRGBColorSpace
+  map.anisotropy = 4
+  return map
+}
+function stationery(shadows) {
   const paper = document.createElement('canvas')
   paper.width = 1280
   paper.height = 1536
@@ -94,45 +164,23 @@ function stationery() {
     for (let j = 0; j < 3; j++) bits.data[k + j] += noise
   }
   c.putImageData(bits, 0, 0)
+  contact(c, shadows, paper.width, paper.height, true)
   const tex = new T.CanvasTexture(paper)
   tex.colorSpace = T.SRGBColorSpace
   tex.anisotropy = 4
   return tex
 }
-function surface(m, n, fn) {
-  const p = [],
-    uv = [],
-    rgb = [],
-    idx = []
-  for (let j = 0; j <= n; j++)
-    for (let i = 0; i <= m; i++) {
-      const u = i / m,
-        v = j / n
-      let [x, y, z, c] = fn(u, v)
-      p.push(x, y, z)
-      uv.push(u, v)
-      if (c) rgb.push(c.r, c.g, c.b)
-      const k = j * (m + 1) + i
-      if (i * j) idx.push(k - m - 2, k - m - 1, k, k - m - 2, k, k - 1)
-    }
-  const g = new T.BufferGeometry()
-  for (const [key, arr, stride] of [
-    ['position', p, 3],
-    ['uv', uv, 2],
-    ['color', rgb, 3],
-  ])
-    if (arr.length) g.setAttribute(key, new T.Float32BufferAttribute(arr, stride))
-  g.setIndex(idx)
-  g.computeVertexNormals()
-  return g
-}
-export function letter(scene) {
+export function dedicationSeat() {
   const group = new T.Group(),
     x = chairX(0, 3),
     a = x * 0.041
   group.name = 'A4 · the dedication'
   group.position.set(x - 0.24 * sin(a), 0.532, 2.34 + 0.216 - 0.018 * x * x - 0.24 * cos(a))
   group.rotation.y = PI + a
+  return group
+}
+export function letter(scene) {
+  const group = dedicationSeat()
   scene.add(group)
   function mesh(geo, mat, parent = group) {
     const o = new T.Mesh(geo, mat)
@@ -141,149 +189,58 @@ export function letter(scene) {
   }
   function thread(nodes, r, mat) {
     const path = new T.CatmullRomCurve3(nodes.map((p) => new T.Vector3(...p)))
-    mesh(new T.TubeGeometry(path, 42, r, 7), mat)
+    mesh(new T.TubeGeometry(path, Math.max(42, nodes.length), r, 8), mat)
+  }
+  const { rose, shadows } = cutRose()
+  group.add(rose)
+  function cushion(i, j) {
+    const d = pow(i ** 6 + j ** 6, 1 / 6)
+    const fall = T.MathUtils.smoothstep(d, 0.67, 1)
+    const wave = 0.21 * sin(j * 8 + 13 * i) + 0.05 * sin(i * 39 + j * 4)
+    return [
+      i * 0.234 * (1 - 0.1 * j ** 8),
+      0.005 - 0.026 * fall + 0.002 * wave,
+      -j * 0.213 * (1 - 0.12 * i ** 8),
+      new T.Color(0x971631).multiplyScalar(
+        0.55 + 0.25 * sin(i * 3 + j * 2) + 0.19 * wave - 0.12 * fall + 0.012 * sin((j + 1) * 126.5),
+      ),
+    ]
   }
   const velour = mesh(
-    surface(80, 80, (u, v) => {
-      const i = u * 2 - 1,
-        j = v * 2 - 1
-      const d = pow(i ** 6 + j ** 6, 1 / 6)
-      const fall = T.MathUtils.smoothstep(d, 0.67, 1)
-      const wave = 0.21 * sin(j * 8 + 13 * i) + 0.05 * sin(i * 39 + j * 4)
-      return [
-        i * 0.234 * (1 - 0.1 * j ** 8),
-        0.005 - 0.026 * fall + 0.002 * wave,
-        -j * 0.213 * (1 - 0.12 * i ** 8),
-        new T.Color(0x971631).multiplyScalar(
-          0.57 + 0.34 * sin(i * 3 + j * 2) + 0.25 * wave - 0.22 * fall + 0.012 * sin(v * 253),
-        ),
-      ]
+    surface(80, 80, (u, v) => cushion(2 * u - 1, 2 * v - 1)),
+    new T.MeshStandardMaterial({
+      side: T.DoubleSide,
+      map: velvetMap(shadows),
+      vertexColors: true,
+      roughness: 0.82,
     }),
-    new T.MeshStandardMaterial({ side: T.DoubleSide, vertexColors: true, roughness: 0.82 }),
   )
   velour.name = 'Carmine velvet'
+  const { position, uv } = velour.geometry.attributes
+  for (let i = 0; i < position.count; i++)
+    uv.setXY(i, 0.5 + position.getX(i) / velvetSpan, 0.5 - position.getZ(i) / velvetSpan)
   const trim = new T.MeshStandardMaterial({ color: 0xad5e27, metalness: 0.5 })
-  for (let side of [-1, 1])
-    thread(
-      Array.from({ length: 31 }, (_, k) => {
-        let j = k / 15 - 1
-        return [side * 0.205 * (1 - 0.19 * j ** 8), 0.002 - 0.027 * j ** 8, 0.21 * j]
-      }),
-      0.0013,
-      trim,
-    )
-  // Local contact penumbra for the curved paper and the flower.
-  function shadow(w, h, x, z, angle, blur = 9) {
-    const c = document.createElement('canvas')
-    c.width = c.height = 256
-    const ctx = c.getContext('2d')
-    ctx.shadowBlur = blur
-    ctx.shadowColor = '#000'
-    ctx.shadowOffsetY = 300
-    ctx.fillStyle = '#000'
-    ctx.fillRect(32, -268, 192, 192)
-    const shade = mesh(
-      new T.PlaneGeometry((w * 4) / 3, (h * 4) / 3),
-      new T.MeshBasicMaterial({
-        transparent: true,
-        map: new T.CanvasTexture(c),
-        opacity: 0.59,
-        depthWrite: false,
-      }),
-    )
-    shade.rotation.order = 'YXZ'
-    shade.rotation.set(-PI / 2, angle, 0)
-    shade.position.set(x, 0.0063, z)
+  // Seat piping follows the same rounded cross-section, including the front turn.
+  const piping = []
+  for (let k = 0; k <= 108; k++) {
+    const a = -0.52 + ((PI + 1.04) * k) / 108
+    const i = cos(a),
+      j = -sin(a)
+    const r = (0.864 + 0.021 * T.MathUtils.smoothstep(j, 0.16, 0.42)) / pow(i ** 6 + j ** 6, 1 / 6)
+    const [x, y, z] = cushion(i * r, j * r)
+    piping.push([x, y + 0.0006, z])
   }
+  thread(piping, 0.00135, trim)
   const card = mesh(
     surface(36, 36, (u, v) => [
-      (u - 0.5) * 0.217,
+      (u - 0.5) * page.width,
       0.008 + 0.006 * (1 - u) ** 9 * v ** 6 + 0.004 * u ** 7 * (1 - v) ** 8,
-      (0.5 - v) * 0.26,
+      (0.5 - v) * page.depth,
     ]),
-    new T.MeshBasicMaterial({ map: stationery(), color: 0xf5dcc4, side: T.DoubleSide }),
+    new T.MeshBasicMaterial({ map: stationery(shadows), color: 0xf5dcc4, side: T.DoubleSide }),
   )
-  card.position.set(-0.036, 0, 0.022)
-  card.rotation.y = 0.102
-  shadow(0.224, 0.267, -0.034, 0.026, 0.102)
-  const stem = new T.MeshStandardMaterial({ color: 0x5e712c, roughness: 0.55 })
-  thread(
-    [
-      [0.052, 0.012, 0.193],
-      [0.074, 0.014, 0.086],
-      [0.112, 0.013, -0.045],
-      [0.128, 0.031, -0.109],
-    ],
-    0.0028,
-    stem,
-  )
-  for (let [x, z, phi, L] of [
-    [0.107, -0.021, -0.61, 0.066],
-    [0.09, 0.032, 0.66, 0.089],
-    [0.076, 0.085, 0.58, 0.051],
-  ]) {
-    const leaf = mesh(
-      surface(16, 36, (u, t) => {
-        const v = u * 2 - 1,
-          r = sin(PI * t)
-        return [
-          v * (0.31 + 0.014 * sin(t * 78)) * r * L,
-          0.016 + 0.014 * t + 0.006 * r * (Math.abs(v) + 0.15 * cos(42 * t - 11 * Math.abs(v))),
-          -t * L,
-          new T.Color(0x4b6733).lerp(
-            new T.Color(0xd4a552),
-            0.15 * t + 0.6 * (1 - Math.abs(v)) ** 12,
-          ),
-        ]
-      }),
-      new T.MeshStandardMaterial({ side: T.DoubleSide, vertexColors: true, roughness: 0.44 }),
-    )
-    leaf.rotation.y = -phi
-    leaf.position.set(x, 0, z)
-    shadow(L * 0.41, L * 0.8, x + 0.45 * L * sin(phi), z - 0.45 * L * cos(phi), -phi, 30)
-  }
-  shadow(0.013, 0.275, 0.087, 0.054, -0.275, 24)
-  shadow(0.086, 0.091, 0.127, -0.085, 0.48, 35)
-  const rose = new T.Group()
-  group.add(rose)
-  rose.position.set(0.117, 0.024, -0.084)
-  rose.rotation.set(0.39, -0.53, 0.42)
-  const silk = new T.MeshStandardMaterial({
-    vertexColors: true,
-    roughness: 0.58,
-    side: T.DoubleSide,
-  })
-  for (let i = 0; i < 31; i++) {
-    const s = i / 30
-    const petal = mesh(
-      surface(22, 16, (u, v) => {
-        const q = u * 2 - 1
-        const r =
-          0.003 +
-          0.01 * s +
-          (0.005 + 0.035 * s) * v ** 1.85 +
-          0.012 * s * v * (1 - q * q) +
-          0.003 * sin(v * PI)
-        const h =
-          v * (0.048 - 0.019 * s * s - 0.009 * q * q + 0.0017 * sin(6 * q + i)) -
-          0.003 * sin(v * PI)
-        const theta = (0.78 + 0.58 * (1 - s)) * q + 0.4 * v
-        const dye = new T.Color(0x610521)
-          .lerp(new T.Color(0xd62e31), 0.22 + s * 0.38 + v * 0.27)
-          .lerp(new T.Color(0xff9678), v ** 6 * (0.15 + 0.42 * s))
-        return [
-          r * sin(theta),
-          h,
-          r * cos(theta),
-          dye.multiplyScalar(0.33 + 0.79 * v + 0.065 * cos(q * 12 + i)),
-        ]
-      }),
-      silk,
-      rose,
-    )
-    petal.rotation.y = i * 2.398
-    petal.position.y = 0.007 * (1 - s)
-  }
+  card.position.set(page.x, 0, page.z)
+  card.rotation.y = page.yaw
   // The same curved chair back carries its number on the audience side.
   const crest = document.createElement('canvas')
   crest.width = crest.height = 256
@@ -309,14 +266,22 @@ export function letter(scene) {
   const rim = mesh(new T.TorusGeometry(0.047, 0.0044, 8, 56), brass)
   rim.position.copy(oval.position)
   rim.rotation.copy(oval.rotation)
+  const mount = mesh(new T.CylinderGeometry(0.046, 0.049, 0.029, 56), rail)
+  mount.rotation.x = PI / 2 + oval.rotation.x
+  mount.position.copy(oval.position)
+  mount.translateY(-0.015)
   for (const sign of [-1, 1]) {
     for (let r of [0.949, 1]) {
       const hem = []
       for (let k = 0; k <= 36; k++) {
         const t = k / 36
-        const x = sign * (0.213 * r - 0.151 * Math.exp(-t * 13)),
-          y = 0.235 - 0.18 * t
-        hem.push([x, y, -0.095 - 0.14 * y + 0.067 * (x / 0.21) ** 2])
+        // Follow the curved A4 back in hall.js and tuck both ends into the upholstery.
+        const x = sign * (0.041 + (0.206 * r - 0.041) * (1 - (1 - t) ** 4))
+        const y = 0.234 - (1 - r) * 0.26 - 0.26 * t ** 3
+        const h = (0.532 + y - 0.392) / 0.634
+        const i = x / 0.238
+        const front = -0.135 - 0.132 * h + 0.085 * i * i + 0.04 * cos((PI * i) / 2) * sin(PI * h)
+        hem.push([x, y, front + 0.0033])
       }
       thread(hem, r === 1 ? 0.0027 : 0.0013, r === 1 ? trim : brass)
     }
@@ -333,7 +298,7 @@ export function letter(scene) {
       grip.position.set(sign * 0.253, 0.138, z)
     }
     thread(
-      arc.map(([x, y, z]) => [x - sign * 0.024, y + 0.022, z]),
+      arc.map(([x, y, z]) => [x - sign * 0.024, y + 0.024, z]),
       0.002,
       brass,
     )

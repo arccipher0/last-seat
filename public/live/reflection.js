@@ -8,7 +8,7 @@ export function reflection(renderer, hall, letter) {
   const reflected = new T.PerspectiveCamera(),
     flip = new T.Matrix4().makeScale(1, -1, 1)
   const mirror = new T.Matrix4().makeScale(1, -1, 1).setPosition(0, 1.7, 0)
-  const rt = new T.WebGLRenderTarget(1, 1)
+  const rt = new T.WebGLRenderTarget(1, 1, { samples: 4 })
   const dims = { value: new T.Vector2() },
     amount = { value: 0 }
   const setup = m.onBeforeCompile
@@ -22,7 +22,8 @@ export function reflection(renderer, hall, letter) {
         `
     vec2 uvScreen=gl_FragCoord.xy/screen;
     uvScreen.y=1.-uvScreen.y;
-    vec2 drift=vec2(.0006,.0016)*sin(W.z*152.+.66*sin(W.x*6.));
+    float seam=W.z*152.+.66*sin(W.x*6.);
+    vec2 drift=vec2(.0006,.0016)*sin(seam)*(1.-smoothstep(.76,2.87,fwidth(seam)));
     vec2 off=vec2(.0019,.0046);
     vec3 sky=texture2D(deck,uvScreen+drift).rgb*.32;
     sky+=texture2D(deck,uvScreen+drift+off).rgb*.17;
@@ -50,11 +51,9 @@ export function reflection(renderer, hall, letter) {
     // Keep lens shift and invert the projected y, leaving geometry right-handed.
     reflected.projectionMatrixInverse.copy(reflected.projectionMatrix).invert()
     hall.root.visible = letter.visible = false
-    renderer.shadowMap.autoUpdate = false
     renderer.setRenderTarget(rt)
     renderer.render(scene, reflected)
     renderer.setRenderTarget(null)
-    renderer.shadowMap.autoUpdate = true
     hall.root.visible = letter.visible = true
     amount.value = T.MathUtils.smoothstep(camera.userData.focus, 0.69, 1.39)
   }
