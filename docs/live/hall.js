@@ -118,7 +118,7 @@ function atelier(root, clock, beats, reflection) {
        float layer=clamp((d-1.51)*4.1,0.,6.99);
        int band=int(layer);
        float glow=mix(radiance[band],radiance[band+1],fract(layer));
-       C*=1.+vec3(.37,.32,.245)*glow*(kind>2.5?2.2:1.);
+       C*=1.+vec3(.28,.235,.19)*glow*(kind>2.5?2.2:1.);
      }
      gl_Position=projectionMatrix*viewMatrix*pos;
    }`,
@@ -126,11 +126,19 @@ function atelier(root, clock, beats, reflection) {
    uniform float time,power;
    varying vec3 C,N,W;
    varying float kind;
-   float grain(vec2 f){
-     vec3 p=fract(f.xyx*vec3(.1031,.103,.0973));
-     p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);
+   float wave(float phase){
+     return sin(phase)*(1.-smoothstep(.77,2.75,fwidth(phase)));
    }
-   float glint(vec3 r,vec3 l,float n){return pow(max(dot(r,l),0.),n);}
+   // Filter narrow highlights over the pixel footprint.
+   float glint(vec3 r,vec3 l,float n){
+     vec3 dx=dFdx(r),dy=dFdy(r);
+     float footprint=1.+.09*n*(dot(dx,dx)+dot(dy,dy));
+     return pow(max(dot(r,l),0.),n/footprint)/footprint;
+   }
+   float streak(float d,float n){
+     float k=1.+.33*n*fwidth(d);
+     return pow(max(0.,1.-abs(d)),n/k)/k;
+   }
    void main(){
      vec3 V=normalize(cameraPosition-W);
      vec3 n=normalize(N)*(gl_FrontFacing?1.:-1.);
@@ -164,7 +172,9 @@ function atelier(root, clock, beats, reflection) {
      float level=mix(house+.12*exp(-abs(W.y-3.4)*1.8)+chandelier*2.65,pool,stage);
      float breath=(.012*power+.014*sin(time*.76+W.x*2.))*fan;
      level*=1.+breath;
-     float noise=grain(gl_FragCoord.xy)-.5;
+     // Threads follow the seats. Their contrast falls as the projected
+     // weave grows finer than a pixel, including during a camera cut.
+     float noise=.34*wave(715.*W.x-331.*W.z+814.*W.y)*wave(762.*W.z+561.*W.x-530.*W.y);
      vec3 o=C;
      if(kind>3.5){
        float lane=abs(abs(W.x-.059)-2.071);
@@ -181,17 +191,17 @@ function atelier(root, clock, beats, reflection) {
        o+=vec3(.23,.094,.022)*(.44*tooth+braid*.4+edging*.48)*(.12+lamp*1.6);
        o+=vec3(.09,.016,.002)*lamp;
      }else if(kind>2.5){
-       o*=1.+.035*sin(time*1.5+W.x)+.11*power;
+       o*=1.+.014*sin(time*1.5+W.x)+.044*power;
      }else if(kind>1.5){
        float s=glint(r,L,48.)*2.3+glint(r,L,148.)*6.;
-       float strip=pow(max(0.,1.-abs(r.y-.29)),34.)*.9;
-       float crosslight=pow(max(0.,1.-abs(r.x+.61)),42.);
+       float strip=streak(r.y-.29,34.)*.9;
+       float crosslight=streak(r.x+.61,42.);
        o*=.051+.34*lit+.149*b+.21*rim+strip*.75+crosslight*.6+s;
        o*=.91*level;
        o+=vec3(.97,.63,.29)*s*.024*level;
      }else if(kind>.5){
-       float g=sin(442.*W.x+237.*W.z+4.2*sin(W.y*2.2+19.*W.x));
-       float coarse=sin(122.*W.x+117.*W.z+3.9*sin(W.y*2.5+7.*W.x));
+       float g=wave(442.*W.x+237.*W.z+4.2*sin(W.y*2.2+19.*W.x));
+       float coarse=wave(122.*W.x+117.*W.z+3.9*sin(W.y*2.5+7.*W.x));
        float s=glint(r,L,43.);
        o*=.13+.13*b+.74*lit+.05*g+.032*coarse+.11*noise+.26*chairs;
        o*=level;
@@ -381,7 +391,12 @@ function shell(a) {
       for (const j of [-1, 1]) {
         const fx = x + j * 0.049,
           fy = y - 0.24 + j * 0.044
-        arc(10, (t) => [x + j * 0.049 * t, lin(y, fy, t), z + 0.018 + 0.026 * sin(t * PI)], 0.012, gold)
+        arc(
+          10,
+          (t) => [x + j * 0.049 * t, lin(y, fy, t), z + 0.018 + 0.026 * sin(t * PI)],
+          0.012,
+          gold,
+        )
         bead(fx, fy, z, 0.034, 0.049, 0.034, bright, 8, 5)
         patch(
           12,
@@ -400,11 +415,21 @@ function shell(a) {
       const z = x < 4 ? -1.94 : -0.98
       box(sign * x, 3.22, z, 0.29, 5, 0.34, chestnut)
       for (let i = -2; i <= 2; i++)
-        arc(1, (t) => [sign * x + 0.061 * i, 0.85 + t * 4.6, z + 0.18], 0.024, i % 2 ? bronze : gold)
+        arc(
+          1,
+          (t) => [sign * x + 0.061 * i, 0.85 + t * 4.6, z + 0.18],
+          0.024,
+          i % 2 ? bronze : gold,
+        )
       for (let y of [0.96, 1.09, 3.97, 4.08, 4.14, 4.23, 5.48, 5.62])
         box(sign * x, y, z, 0.41, 0.042, 0.49, gold)
       for (let y of [1.21, 4.36]) {
-        arc(16, (t) => [sign * x + 0.131 * cos(t * PI), y + 0.27 * sin(t * PI), z + 0.21], 0.009, gold)
+        arc(
+          16,
+          (t) => [sign * x + 0.131 * cos(t * PI), y + 0.27 * sin(t * PI), z + 0.21],
+          0.009,
+          gold,
+        )
         bead(sign * x, y + 0.15, z + 0.196, 0.045, 0.093, 0.035, bright)
       }
     }
@@ -412,7 +437,54 @@ function shell(a) {
   }
 }
 
-function boards(a, root) {
+// The feet and hem stay planted while the waist and lap move. Trace
+// their actual distance above the deck once, including the piping and the
+// hollows within each fold. Store a filtered contact term in deck space.
+export function hemShadow(hem) {
+  const n = 384,
+    px = n / 2,
+    reach = 0.159
+  const field = new Float32Array(n * n).fill(reach ** 2)
+  for (const rim of hem) {
+    let [x, y, z] = rim.at(-1)
+    for (const [a, b, c] of rim) {
+      const dx = a - x,
+        dz = c - z,
+        dy = b - y
+      const k = 1 / (dx * dx + dy * dy + dz * dz)
+      const x0 = Math.floor((1 + Math.min(a, x) - reach) * px)
+      const x1 = Math.ceil((1 + Math.max(a, x) + reach) * px)
+      const z0 = Math.floor((1 + Math.min(c, z) - reach) * px)
+      const z1 = Math.ceil((1 + Math.max(c, z) + reach) * px)
+      for (let j = z0; j < z1; j++) {
+        const v = (j + 0.5) / px - 1 - z,
+          h = 0.85 - y
+        for (let i = x0; i < x1; i++) {
+          const u = (i + 0.5) / px - 1 - x
+          const t = Math.min(1, Math.max(0, k * (u * dx + v * dz + h * dy)))
+          const d = (u - t * dx) ** 2 + (v - t * dz) ** 2 + (h - t * dy) ** 2
+          const index = n * j + i
+          if (d < field[index]) field[index] = d
+        }
+      }
+      x = a
+      y = b
+      z = c
+    }
+  }
+  const data = Uint8Array.from(field, (d) => {
+    const falloff = 1 - Math.sqrt(d) / reach
+    return (255 * falloff * falloff) / (1 + 300 * d)
+  })
+  const tex = new T.DataTexture(data, n, n, T.RedFormat)
+  tex.magFilter = T.LinearFilter
+  tex.minFilter = T.LinearMipmapLinearFilter
+  tex.generateMipmaps = true
+  tex.needsUpdate = true
+  return tex
+}
+
+function boards(a, root, hem) {
   const { mat, shade, gold, bright, bronze, ebony, red, light, patch, arc, box, bead, finish } = a
   const apron = (x) => 1.22 - 0.03 * x * x
   const floorGeo = new T.PlaneGeometry(12, 1, 72, 1)
@@ -469,14 +541,16 @@ function boards(a, root) {
     roughness: 0.37,
     metalness: 0.15,
     bumpMap: texture,
-    bumpScale: 0.003,
+    bumpScale: 0.0016,
   })
+  const shadow = hemShadow(hem)
   m.onBeforeCompile = (s) => {
+    s.uniforms.petticoat = { value: shadow }
     s.vertexShader =
       'varying vec3 W;\n' +
       s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nW=position;')
     s.fragmentShader =
-      'varying vec3 W;\n' +
+      'uniform sampler2D petticoat; varying vec3 W;\n' +
       s.fragmentShader
         .replace(
           '#include <color_fragment>',
@@ -493,15 +567,19 @@ function boards(a, root) {
      trim+=1.-smoothstep(.002-df,.004+df,abs(d-1.07-.015*sin(t*96.)));
      trim+=1.-smoothstep(.005-dz,.009+dz,min(abs(z-.034),abs(z-.071)));
      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.46,.23,.065),min(trim,1.));
-     float hem=length(vec2(W.x,1.1*W.z))-.031*cos(9.*t);
-     float contact=smoothstep(.46,.72,hem);
-     diffuseColor.rgb*=.08+.92*contact;
+     float shadow=texture2D(petticoat, .5+.5*W.xz).r;
+     // The hem parts behind the player. Keep the reflections visible
+     // between the feet and let each point of contact darken the wood.
+     float skirt=length(vec2(W.x,.873*W.z-.087));
+     float occlusion=(.71-.31*smoothstep(.0,.31,-W.z))*(1.-smoothstep(.14,.663,skirt));
+     float contact=(1.-occlusion)*(1.-.864*shadow);
+     diffuseColor.rgb*=mix(vec3(.36,.116,.11),vec3(1.),contact);
    `,
         )
         .replace(
           '#include <opaque_fragment>',
           `
-     outgoingLight*=(.035+.965*contact)*(.28+.72*(1.-smoothstep(1.1,3.8,d)));
+     outgoingLight*=(.076+.924*contact)*(.28+.72*(1.-smoothstep(1.1,3.8,d)));
      #include <opaque_fragment>
    `,
         )
@@ -815,7 +893,8 @@ function rows(a, root) {
         st = sin(rot),
         sz = z + 0.216 - 0.018 * x * x
       const M = (a, b, d) => [x + a * ct + d * st, y + b, sz + d * ct - a * st]
-      const aisle = n === 4 || n === 5 || n === 10 || n === 11 || n === 15 || !n || (!row && n === 2)
+      const aisle =
+        n === 4 || n === 5 || n === 10 || n === 11 || n === 15 || !n || (!row && n === 2)
       const lum = 0.86 + 0.21 * cos(x * 3.8) + 0.12 * cos(n * 15 + row * 8) + (aisle ? 0.32 : 0)
       const walnut = mat(0x78402b, 1, lum),
         pad = mat(0x8a1123, 0, lum),
@@ -925,7 +1004,7 @@ function rows(a, root) {
   plaque.name = 'Baskerville seat numbers'
   root.add(plaque)
 }
-export function createHall(scene) {
+export function createHall(scene, hem) {
   const root = new T.Group(),
     ceiling = new T.Group()
   root.name = 'Teatro'
@@ -937,7 +1016,7 @@ export function createHall(scene) {
   const reflection = new Float32Array(8)
   const a = atelier(root, clock, beats, reflection)
   shell(a)
-  boards(a, root)
+  boards(a, root, hem)
   auditorium(a, root, ceiling)
   rows(a, root)
   // Bounding spheres around a long seating bank extend several rows past
@@ -962,26 +1041,47 @@ export function createHall(scene) {
     clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     frustum.setFromProjectionMatrix(clip)
     for (const batch of batches) {
-      const facing = !batch.userData.facesStage || camera.position.z < 7.05 || camera.position.y > 3.35
+      const facing =
+        !batch.userData.facesStage || camera.position.z < 7.05 || camera.position.y > 3.35
       bounds.copy(batch.geometry.boundingBox)
       if (batch.parent === ceiling) bounds.translate(ceiling.position)
-      batch.visible = facing && !(cutaway && batch.parent === ceiling) && frustum.intersectsBox(bounds)
+      batch.visible =
+        facing && !(cutaway && batch.parent === ceiling) && frustum.intersectsBox(bounds)
     }
   }
   return {
     ceiling,
     root,
     prepare,
-    update(t, e) {
-      const dt = t - clock.value
-      clock.value = t
-      beats.value = e || 0
-      // A short series of damped light envelopes softens transients.
-      if (t === 0 || dt > 1) reflection.fill(0)
-      const mix = 1 - exp(-min(0.06, max(0, dt)) * 33)
-      for (let i = 7; i >= 0; --i) {
-        reflection[i] = lin(reflection[i], i ? reflection[i - 1] : beats.value, mix)
-      }
+    update(clockTime, t, score, count, manual) {
+      clock.value = clockTime
+      beats.value = footlights(reflection, t, score, count, manual)
     },
   }
+}
+
+// Each row sees the same response slightly later and more diffuse.
+// Evaluate it from the attack times, so a pause, a skipped display frame
+// and a backwards seek all give the same light at the same note.
+export function footlights(rows, t, score, count, manual) {
+  rows.fill(0)
+  let direct = 0
+  function add(age, v) {
+    for (let i = -1; i < rows.length; i++) {
+      const dt = age - (i + 1) * 0.026
+      if (dt <= 0) break
+      const rise = 0.083 + 0.005 * i
+      const energy = v * exp(-(6.7 - 0.17 * i) * dt) * T.MathUtils.smoothstep(dt, 0, rise)
+      if (i < 0) direct = max(direct, energy)
+      else rows[i] = max(rows[i], energy)
+    }
+  }
+  if (manual) add(manual.age, manual.v)
+  else
+    for (let i = count - 1; i >= 0; i--) {
+      const age = t - score[i].t
+      if (age > 1.91) break
+      add(age, score[i].v)
+    }
+  return direct
 }

@@ -1,21 +1,14 @@
 import * as T from '../vendor/three.module.min.js'
-import { notes } from './score.js'
+import { notes, chords, melody as phrase } from './score.js'
 import { stringX } from './guitar.js'
 const $ = (s) => document.querySelector(s)
-const phrase = notes.filter((n, i) => n.t < 4 && notes[i + 1]?.t !== n.t)
-const chords = {
-  Open: [0, 0, 0, 0, 0, 0],
-  Am: [0, 0, 2, 2, 1, 0],
-  E7: [0, 2, 0, 1, 0, 0],
-  G: [3, 2, 0, 0, 0, 3],
-  C: [0, 3, 2, 0, 1, 0],
-}
 const pitch = (s, f) => {
   const key = [40, 45, 50, 55, 59, 64][s] + f
   return 'C C♯ D D♯ E F F♯ G G♯ A A♯ B'.split(' ')[key % 12] + (Math.floor(key / 12) - 1)
 }
 export function strings({ stage, guitar, cam, music, to }) {
   const panel = $('#lesson'),
+    pulls = Array(6),
     active = new Map()
   const clock = () => performance.now() / 1000
   let guided = true,
@@ -24,7 +17,6 @@ export function strings({ stage, guitar, cam, music, to }) {
     take = [],
     first = 0,
     last = 0,
-    pull = null,
     manual = [],
     stroke,
     done = false
@@ -43,7 +35,7 @@ export function strings({ stage, guitar, cam, music, to }) {
     return guided && !done ? phrase[at].s : -1
   }
   function fret(s) {
-    return guided ? (s === guide() ? phrase[at].f : 0) : chords[chord][s]
+    return guided ? (s === guide() ? phrase[at].f : 0) : chords[chord].frets[s]
   }
   function display() {
     $('#tune').setAttribute('aria-pressed', guided)
@@ -57,13 +49,15 @@ export function strings({ stage, guitar, cam, music, to }) {
       b.setAttribute('aria-pressed', b.dataset.chord === chord)
     $('#promptNote').textContent = guided
       ? done
-        ? 'You played the Nokia melody. Elena can add the bass.'
+        ? 'Nokia melody · Add Elena’s bass'
         : 'Pluck the lit string  ·  ' + (at + 1) + ' / ' + phrase.length
       : done
         ? 'Take complete'
         : take.length
           ? take.length + ' notes recorded  ·  ' + chord
-          : 'Strum across the strings or press 1–6'
+          : matchMedia('(pointer: coarse)').matches
+            ? 'Tap a string or swipe across all six'
+            : 'Strum or press 1–6, high to low'
     $('#phrase').innerHTML = phrase
       .map(
         ({ s, f }, i) =>
@@ -76,10 +70,11 @@ export function strings({ stage, guitar, cam, music, to }) {
       .join('')
     hitButtons.forEach((b, s) => {
       b.classList.toggle('target', guide() === s)
+      b.setAttribute('aria-keyshortcuts', String(6 - s))
       b.textContent = pitch(s, fret(s))
       b.setAttribute(
         'aria-label',
-        'String ' + (s + 1) + ', ' + b.textContent + (guide() === s ? ', next' : ''),
+        'String ' + (6 - s) + ', ' + b.textContent + (guide() === s ? ', next' : ''),
       )
     })
   }
@@ -91,7 +86,6 @@ export function strings({ stage, guitar, cam, music, to }) {
     stroke = null
     first = 0
     active.clear()
-    pull = null
     display()
   }
   $('#tune').onclick = () => {
@@ -120,12 +114,12 @@ export function strings({ stage, guitar, cam, music, to }) {
       ...notes
         .filter((n) => n.t === phrase[i].t && n.s !== note.s)
         .map((n) => ({ ...n, t: note.t, v: n.v * 0.8 })),
-      note,
+      { ...note, grip: phrase[i].duet },
     ])
     to('dedication')
     music.recital(
       together,
-      0.14,
+      0.32,
       notes.filter((n) => n.t >= 4.164),
     )
   }
@@ -153,7 +147,7 @@ export function strings({ stage, guitar, cam, music, to }) {
     if (!hit) return null
     return { i: hit.x / stringX(3, hit.y) / 2 + 2.5, y: hit.y }
   }
-  function strike(s, v = 0.92, y = 0) {
+  function strike(s, v = 0.92, y = 0, strength = 0) {
     if (s < 0 || s > 5 || done) return
     if (guided && s === guide()) v *= 0.41 + 0.63 * phrase[at].v
     // A quiet tap and a fast brush should not have the same nail pressure.
@@ -162,11 +156,10 @@ export function strings({ stage, guitar, cam, music, to }) {
       t = clock()
     const position = T.MathUtils.clamp((0.173 + y) / (0.65 * 2 ** (-f / 12)), 0.04, 0.89)
     const bend =
-      pull?.s === s && Math.abs(pull.strength) > 0.00035
-        ? T.MathUtils.clamp(pull.strength, -0.0038, 0.0038)
-        : 0.0025
+      Math.abs(strength) > 0.00035 ? T.MathUtils.clamp(strength, -0.0038, 0.0038) : 0.0025
     const variation = music.pluck(s, f, v, position)
-    manual[s] = stroke = { s, f, t, v, y, bend }
+    const grip = guided ? (s === guide() ? phrase[at].grip : null) : chords[chord]
+    manual[s] = stroke = { s, f, t, v, y, bend, grip }
     hitButtons[s].animate(
       [
         { transform: 'translateY(-50%) scale(1.25)', color: '#ffdf85' },
@@ -178,7 +171,7 @@ export function strings({ stage, guitar, cam, music, to }) {
     if (!take.length) first = t
     else first += Math.max(0, t - last - (guided ? 1.2 : 3))
     last = t
-    take.push({ s, f, v, position, variation, t: t - first })
+    take.push({ s, f, v, position, variation, grip, t: t - first })
     if (guided) done = ++at === phrase.length
     else done = take.length >= 128 || t - first >= 27
     display()
@@ -192,10 +185,9 @@ export function strings({ stage, guitar, cam, music, to }) {
       s,
       start: p.i,
       down: clock(),
-      played: s < 0 || s > 5,
+      pull: s >= 0 && s <= 5 ? { s, y: p.y, strength: 0 } : undefined,
       t: clock(),
     })
-    if (s >= 0 && s <= 5) pull = { s, y: p.y, strength: 0 }
   }
   function move(e) {
     const a = active.get(e.pointerId),
@@ -203,12 +195,11 @@ export function strings({ stage, guitar, cam, music, to }) {
     if (!a || !b) return
     const t = clock(),
       speed = Math.abs(b.i - a.i) / Math.max(0.01, t - a.t)
-    if (!a.played) {
-      if (pull && pull.s === a.s) pull.strength = (b.i - a.start) * 0.011
+    if (a.pull) {
+      a.pull.strength = (b.i - a.start) * 0.011
       if (Math.abs(b.i - a.start) < 0.38) return
-      strike(a.s, Math.min(1, 0.48 + speed * 0.018), a.y)
-      a.played = true
-      pull = null
+      strike(a.s, Math.min(1, 0.48 + speed * 0.018), a.y, a.pull.strength)
+      a.pull = undefined
     }
     if (!guided || a.s < 0 || a.s > 5) {
       let dir = Math.sign(b.i - a.i)
@@ -224,23 +215,32 @@ export function strings({ stage, guitar, cam, music, to }) {
     Object.assign(a, b, { t })
   }
   function up(e) {
-    if (e.type === 'pointerup' && e.clientY) move(e)
+    if (e.type === 'pointerup') move(e)
     const a = active.get(e.pointerId)
-    if (a && !a.played && e.type === 'pointerup')
-      strike(a.s, 0.94 - 0.41 * T.MathUtils.smoothstep(clock() - a.down, 0.045, 0.61), a.y)
-    pull = null
+    if (a?.pull && e.type === 'pointerup') {
+      const speed = 0.94 - 0.41 * T.MathUtils.smoothstep(clock() - a.down, 0.045, 0.61)
+      strike(a.s, speed, a.y, a.pull.strength)
+    }
     active.delete(e.pointerId)
+  }
+  // On the same course, show the newest touch until it lifts. Each pointer
+  // retains its own release direction even while another one plays.
+  function pull() {
+    pulls.fill(undefined)
+    for (const p of active.values()) if (p.pull) pulls[p.s] = p.pull
+    return pulls
   }
   function update(wall) {
     const dt = stroke ? Math.max(wall - stroke.t, 0) : 99
     const next = guide() >= 0 ? phrase[at] : { s: 3, f: 0 }
+    const cue = dt < 0.27 ? stroke : next
     return {
-      ...(dt < 0.27 ? stroke : next),
+      ...cue,
       age: dt,
       v: stroke?.v || 0,
       manual,
       wall,
-      frets: guided ? null : chords[chord],
+      grip: guided ? cue.grip : chords[chord],
     }
   }
   function align() {
@@ -261,10 +261,9 @@ export function strings({ stage, guitar, cam, music, to }) {
     enter: clear,
     leave() {
       active.clear()
-      pull = null
     },
     guide,
-    pull: () => pull,
+    pull,
     down,
     move,
     up,

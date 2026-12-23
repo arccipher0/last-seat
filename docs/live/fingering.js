@@ -1,8 +1,9 @@
 // The chart describes sounding pitches. A score for the hands also needs
 // everything that stays down while another voice moves.
-import { fretY, stringX } from './guitar.js'
+import { fretY, stringX, actionZ, stringRadius, soundingZ } from './action.js'
+import { before, prepare, fretPose, glide, padRadius } from './fret-hand.js'
 
-const { exp, min, max, abs, sin, PI, hypot, sqrt } = Math
+const { exp, min, max, abs, sin, hypot } = Math
 const clamp = (x, a, b) => min(b, max(a, x))
 export function ease(x) {
   const v = clamp(x, 0, 1)
@@ -107,9 +108,14 @@ function groups(notes) {
   for (const n of notes) {
     if (!Number.isFinite(n.t)) continue
     const last = batches.at(-1)
-    if (last && n.t - last.t <= 0.074 && (!last.map.has(n.s) || n.t === last.t))
+    if (
+      last &&
+      n.t - last.t <= 0.074 &&
+      (n.grip === last.grip || last.t === n.t) &&
+      (!last.map.has(n.s) || n.t === last.t)
+    )
       last.map.set(n.s, n)
-    else batches.push({ t: n.t, map: new Map([[n.s, n]]) })
+    else batches.push({ t: n.t, grip: n.grip, map: new Map([[n.s, n]]) })
   }
   return batches.map(({ t, map }) => ({ t, notes: [...map.values()].sort((a, b) => a.s - b.s) }))
 }
@@ -177,13 +183,13 @@ function leftHand(batches) {
 }
 
 const home = [1, 3, 4, 5, 5]
-const yAt = [-0.014, -0.039, -0.056, -0.072, -0.09]
+const yAt = [-0.014, -0.037, -0.056, -0.073, -0.09]
 // A player's contact point is stored as a fraction of the speaking length.
 // Slide the wrist as a unit. Give each brush one position so the fingers
 // keep their spacing, then reserve the last 44 ms for loading the string.
 function wristPath(batches) {
   let previous = 0
-  return batches.map(({ t, notes }) => {
+  const path = batches.map(({ t, notes }) => {
     const hits = notes.filter((n) => Number.isFinite(n.position))
     const y = hits.length
       ? hits.reduce((sum, n) => sum + (fretY(n.f) + 0.173) * n.position - 0.173, 0) / hits.length
@@ -193,6 +199,15 @@ function wristPath(batches) {
     previous = t
     return { t, position, span }
   })
+  // Closely spaced touches at opposite ends of the picking area share
+  // the travel. Keep the recorded times and acoustic contact points intact.
+  for (let j = path.length - 2; j >= 0; j--) {
+    const a = path[j],
+      b = path[j + 1]
+    const maxStep = 0.27 * b.span
+    a.position = clamp(a.position, b.position - maxStep, b.position + maxStep)
+  }
+  return path
 }
 function travel(path, t) {
   if (!path.length) return 0
@@ -201,13 +216,13 @@ function travel(path, t) {
   const a = path[j],
     b = path[j + 1]
   if (!b) return a.position
-  const duration = clamp(b.span - 0.044, 0.012, 0.26)
-  return lerp(
-    a.position,
-    b.position,
-    ease((t - b.t + duration + min(0.044, b.span * 0.26)) / duration),
-  )
+  const wait = min(0.044, 0.21 * b.span)
+  const duration = min(0.26, b.span - wait)
+  return lerp(a.position, b.position, ease((t - b.t + duration + wait) / duration))
 }
+// Keep the pick, the loaded string and the first wave on the same
+// displacement. A strong attack carries farther across the finger pad.
+const excursion = (v) => v * (0.00162 + 0.0011 * v)
 function picks(batches, path) {
   const lanes = [[], [], [], [], []]
   const order = []
@@ -216,7 +231,7 @@ function picks(batches, path) {
     const bass = notes.filter((n) => n.s < 3)
     const high = notes.filter((n) => n.s >= 3)
     let pattern
-    // Rapid melody passages use i–m rest alternation. A chord retains a
+    // Rapid melody passages alternate i and m. A chord retains a
     // distinct finger for each treble voice. P rolls the lowest courses.
     if (high.length === 1) {
       const n = high[0]
@@ -243,8 +258,8 @@ function picks(batches, path) {
           : pattern[j - bass.length]
       const hit = { ...n, lane, y: yAt[lane], t: n.t, v: n.v ?? 0.78 }
       hit.y = yAt[lane] + travel(path, n.t) + 0.004 * sin(n.t * 2.1 + lane * 0.23)
-      hit.x = stringX(n.s, hit.y) + (lane === 0 ? 1 : -1) * 0.0017 * hit.v
-      hit.z = 0.01535
+      hit.x = stringX(n.s, hit.y) + (lane === 0 ? 1 : -1) * excursion(hit.v)
+      hit.z = actionZ(n.s, hit.y, n.f, 1) - 0.00065
       const prevHit = lanes[lane].at(-1)
       if (prevHit && hit.t === prevHit.t) {
         prevHit.spread.push(hit)
@@ -265,7 +280,7 @@ function picks(batches, path) {
         (left && n.t - left.t < 0.066 && left.s > n.s)
       ) {
         n.direction = -1
-        for (const hit of n.spread) hit.x = stringX(hit.s, n.y) - 0.0017 * hit.v
+        for (const hit of n.spread) hit.x = stringX(hit.s, n.y) - excursion(hit.v)
       }
     }
   }
@@ -275,167 +290,173 @@ function picks(batches, path) {
 export function compile(notes) {
   const batches = groups(notes)
   const path = wristPath(batches)
-  return { path, ...picks(batches, path), left: leftHand(batches) }
+  return { path, ...picks(batches, path), ...prepare(batches, leftHand) }
 }
 
-function before(frames, t) {
-  let a = -1,
-    b = frames.length
-  while (b > a + 1) {
-    const mid = (a + b) >> 1
-    if (frames[mid].t <= t) a = mid
-    else b = mid
-  }
-  return a
-}
-
-function fretPose(score, t, manual) {
-  let a, b
-  if (manual) {
-    const chord = manual.frets?.map((f, s) => ({ s, f })) ?? [manual]
-    a = b = voicings(chord)[0] || rest
-  } else {
-    const i = before(score.left, t)
-    a = score.left[max(0, i)] || rest
-    b = score.left[i + 1] || a
-  }
-  const lead = min(0.244, b.t - a.t, 0.096 + abs(a.cy - b.cy) * 0.77)
-  const u = lead > 0 ? clamp((t - b.t + lead) / lead, 0, 1) : 0
-  const mix = ease(u * 1.1)
-  const cy = lerp(a.cy, b.cy, mix),
-    cx = lerp(a.cx, b.cx, mix)
-  const stops = []
-  function hover(frame, i) {
-    const slots = frame.slots
-    if (slots[i]) return slots[i]
-    let y = frame.cy + dx[i] * 1.19
-    for (let j = 0; j < i; j++) if (slots[j]) y = min(y, slots[j].y - (i - j) * 0.016)
-    for (let j = 3; j > i; j--) if (slots[j]) y = max(y, slots[j].y + (j - i) * 0.016)
-    y = clamp(y, frame.cy + dx[i] - 0.023, frame.cy + dx[i] + 0.023)
-    return { x: 0.011 + frame.cx + 0.0028 * i, y }
-  }
-  const slots = fingers.map((i) => {
-    const p = a.slots[i],
-      q = b.slots[i]
-    const start = hover(a, i),
-      end = hover(b, i)
-    const z = 0.034 + 0.001 * i
-    const active = sameNote(p, q) && p.bar === q.bar
-    const w = active
-      ? 1
-      : p && q
-        ? u < 0.5
-          ? 1 - ease(u / 0.27)
-          : ease((u - 0.65) / 0.27)
-        : p
-          ? 1 - ease(u / 0.38)
-          : q
-            ? ease((u - 0.56) / 0.36)
-            : 0
-    const stop = u < 0.5 ? p : q
-    if (stop && w > 0) for (const s of stop.courses) stops.push({ s, f: stop.f, pressure: w })
-    const v = ease((u - 0.09) / 0.73)
-    const lift = active ? 0 : sin(PI * u) ** 2 * (0.003 + i * 0.002) * (1 - w)
-    return {
-      x: lerp(start.x, end.x, v),
-      y: lerp(start.y, end.y, v),
-      z: lerp(z, 0.0114, w) + lift,
-      pressure: w,
-      bar: lerp(p?.bar || 0, q?.bar || 0, mix),
-    }
-  })
-  for (let i = 0; i < 3; i++) {
-    for (let j = i + 1; j < 4; j++) {
-      const p = slots[i],
-        q = slots[j]
-      const r = 0.014 - 0.00036 * (i + j)
-      const gap = Math.max(0, r * r - (p.x - q.x) ** 2 - (p.z - q.z) ** 2)
-      if (!gap) continue
-      const dy = max(0, sqrt(gap) - (p.y - q.y))
-      const freeA = 1 - p.pressure,
-        freeB = 1 - q.pressure
-      const shift = dy / max(1, freeA + freeB)
-      p.y += freeA * shift
-      q.y -= freeB * shift
-    }
-  }
-  return { cy, cx, slots, stops }
-}
-
-function pickingPose(score, t, manual, stops) {
+// Pressure at the string, the stroke into the palm and the return are
+// separate parts of the same arc. A fast roll uses the thumb as one sweep.
+function pickingPose(score, t, manual, courses) {
   const contacts = [],
-    releases = empty.slice()
-  const events = score.order
-  for (let j = before(events, t); j >= 0; j--) {
-    const note = events[j]
+    releases = empty.slice(),
+    events = score.order
+  const damping = [1, 1, 1, 1, 1, 1]
+  const j = before(events, t)
+  for (let k = j; k >= 0; k--) {
+    const note = events[k]
     if (!releases[note.s]) releases[note.s] = note
   }
   const wrist = manual ? 0 : travel(score.path, t)
-  let expression = 0
-  const picks = score.lanes.map((lane, i) => {
-    const j = before(lane, t),
-      previous = lane[j],
-      next = lane[j + 1]
-    const since = previous ? t - previous.t : Infinity,
-      until = next ? next.t - t : Infinity
-    let s = home[i]
-    const old = previous ? ease(1 - since / 0.31) : 0
-    const future = next ? ease(1 - until / 0.25) : 0
-    if (previous) s = lerp(s, previous.s, old)
-    if (next) s = lerp(s, next.s, future)
-    const depart = min(0.155, (since + until) * 0.58)
-    const leave = previous ? ease(since / max(0.001, depart)) : 1
-    if (previous && next && since + until < 0.32) {
-      s = lerp(previous.s, next.s, ease((since / (since + until) - 0.22) / 0.53))
+  // Use a continuous phrase envelope. Replacing "next" with "previous"
+  // on an attack used to send a jolt through the shoulders and guitar.
+  let pulse = 0,
+    voice = 0,
+    stroke = 0,
+    reach = 0
+  if (!manual)
+    for (let k = 0; k < events.length; k++) {
+      const event = events[k]
+      const d = (t - event.t - 0.028) / 0.165
+      if (d < -3.5) break
+      if (d <= 3.5) {
+        // When the index takes the high E from the middle finger,
+        // carry the hand across the courses ahead of the run. Overlapping
+        // preparations share one movement until the last note has cleared.
+        if (event.lane === 1 && event.s > 3) {
+          const dt = t - event.t
+          const roll = glide((dt + 0.317) / 0.211) * glide((0.333 - dt) / 0.222)
+          reach += (1 - reach) * roll * (event.s === 5 ? 1 : 0.32)
+        }
+        const power = event.v * exp(-d * d)
+        pulse += power
+        // Lean toward the next voice, then follow its release. A chord
+        // contributes a single centre of effort instead of four wrist kicks.
+        voice += power * (event.s - 2.5) * 0.4
+        const phase = (t - event.t - 0.018) / 0.122
+        stroke += event.v * phase * exp(-phase * phase)
+      }
     }
+  const picks = score.lanes.map((lane, i) => {
+    const at = before(lane, t),
+      prev = lane[at],
+      next = lane[at + 1]
+    const since = prev ? t - prev.t : Infinity,
+      until = next ? next.t - t : Infinity
     const interval = since + until
-    // During an actual brush the thumb travels across the face in a single
-    // motion. Reserve the end of each interval for loading the next string.
     const brush = interval < 0.066
-    const kick = brush ? 0 : sin(PI * leave) * (0.64 + 0.36 * (previous?.v ?? 1))
-    const note = since === 0 ? previous : next
-    const attack = brush ? interval * 0.28 : 0.044
+    const attack = min(0.044, interval * (brush ? 0.28 : 0.36))
     const active = !manual && (until <= attack || since === 0)
-    const load = active ? ease(1 - (note.t - t) / attack) : 0
-    if (since < 0.06) s = lerp(previous.s, s, ease(since / 0.06))
-    if (until < 0.15) s = lerp(s, next.s, ease((0.15 - until) / 0.106))
-    if (brush) s = lerp(previous.s, next.s, ease(since / (interval - attack)))
-    if (active) s = note.s
+    // The approaching finger damps the previous vibration just before
+    // it takes the weight of the same course for the next stroke.
+    if (!manual && next && until < attack + 0.045) {
+      const gain = glide((until - attack) / min(0.045, interval - attack))
+      for (const n of next.spread) damping[n.s] = min(damping[n.s], gain)
+    }
+    const note = since === 0 ? prev : next
+    const load = active ? glide(1 - (note.t - t) / attack) : 0
     const y = yAt[i] + wrist + 0.004 * sin(t * 2.1 + i * 0.23)
-    const sign = i === 0 ? ((active ? note : previous)?.direction ?? 1) : -1
-    const tension = load + (since > 0 ? (1 - load) * exp(-since * 80) : 0)
-    const dx = sign * (0.0017 * (active ? note.v : (previous?.v ?? 1)) * tension + 0.011 * kick)
+    const centre = (course) => soundingZ(course, y, courses[course])
+    const top = (course) => centre(course) + stringRadius(course)
+    // When two notes are close, carry the finger to the next string
+    // without going back to its rest position in between.
+    const flight = interval - attack
+    const u = prev && next ? clamp(since / flight, 0, 1) : 0
+    const departs = 1 - glide(since / min(0.292, flight * 0.57))
+    const arrives = 1 - glide((until - attack) / min(0.241, flight * 0.43))
+    const pass = 1 - glide((flight - 0.24) / 0.235)
+    const carry = glide((u - 0.08) / 0.86)
+    let s = home[i]
+    if (prev) s = lerp(s, prev.s, departs)
+    if (next) s = lerp(s, next.s, arrives)
+    if (pass && prev && next) s = lerp(s, lerp(prev.s, next.s, carry), pass)
+    if (active) s = note.s
+    // At release the nail continues towards the palm. The free stroke
+    // clears the adjacent string before the finger settles over it again.
+    const thumb = i === 0
+    const direction = thumb ? ((active ? note : prev)?.direction ?? 1) : -1
+    const accent = prev?.v ?? 0
+    const span = min(flight, (thumb ? 0.18 : 0.139) + 0.038 * accent)
+    const uKick = clamp(since / span, 0, 1)
+    const kick =
+      brush || !prev || active
+        ? 0
+        : glide((flight - 0.035) / 0.109) *
+          (uKick / 0.4) ** 2 *
+          ((1 - uKick) / 0.6) ** 3 *
+          (0.57 + 0.43 * accent)
+    const rebound = prev ? exp(-((since / 0.023) ** 2)) * (1 - arrives) : 0
+    const dx =
+      direction *
+      ((active ? load * excursion(note.v) : rebound * excursion(accent)) +
+        (thumb ? 0.011 : 0.013) * kick)
     const x = stringX(s, y) + dx
-    const z = active
-      ? 0.016 - load * 0.00065
-      : 0.016 + 0.016 * min(ease((until - 0.044) / 0.081), leave) + 0.013 * kick
+    const clear = brush ? 0 : glide(since / 0.098) * glide((until - attack) / 0.119)
+    const lift = clear * (thumb ? 0.0072 : 0.0062 + i * 0.00081) + (thumb ? 0.006 : 0.0085) * kick
+    const compression = active ? load : rebound
+    const z = lerp(top(Math.floor(s)), top(Math.ceil(s)), s % 1) - 0.00065 * compression + lift
     if (active)
       for (const n of note.spread)
         contacts.push({
           s: n.s,
-          x: stringX(n.s, y) + sign * 0.0017 * n.v * load,
+          x: stringX(n.s, y) + direction * excursion(n.v) * load,
           y,
-          z,
+          z: centre(n.s) - load * 0.00065,
           dt: t - n.t,
         })
-    const stop = stops.find((n) => n.s === Math.round(s))
-    const drop = (stop?.pressure * 0.0046 * (y + 0.173)) / (fretY(stop?.f ?? 0) + 0.173) || 0
-    if (!manual) {
-      expression +=
-        (previous?.v ?? 0) * exp(-((since - 0.067) ** 2) / 0.026) * 0.5 +
-        (next?.v ?? 0) * exp(-((until + 0.067) ** 2) / 0.026) * 0.5
-    }
-    const engage = i === 4 ? max(ease((0.29 - until) / 0.21), ease((0.36 - since) / 0.247)) : 1
-    return { x, y, z: z - drop, kick, s, engage }
+    // Consecutive rolled chords share one opening of the hand.
+    let engage = 1
+    if (i === 4 && interval > 0.52)
+      engage = 1 - (1 - glide((0.29 - until) / 0.21)) * (1 - glide((0.36 - since) / 0.247))
+    return { x, y, z, s, kick, engage }
   })
-  return { wrist, contacts, picks, releases, expression: min(1, expression) }
+  return {
+    wrist,
+    contacts,
+    picks,
+    releases,
+    damping,
+    reach,
+    expression: 1 - exp(-1.18 * pulse),
+    voice: voice / (0.53 + pulse),
+    stroke: Math.tanh(1.58 * stroke),
+  }
 }
+
 export function sample(score, t, manual = null) {
-  const left = fretPose(score, t, manual)
-  const q = { ...left, ...pickingPose(score, t, manual, left.stops) }
+  const left = fretPose(score, t, manual, voicings, rest)
+  const q = { ...left, ...pickingPose(score, t, manual, left.courses) }
   if (manual) q.expression = exp(-max(0, manual.age ?? 1) * 6)
+  else
+    for (const [i, p] of q.slots.entries()) {
+      // A new stop on the vibrating length damps the old pitch. A lower
+      // finger prepared behind a sounding fret can arrive silently.
+      const h = p.to
+      if (!h || h.touch - t > 0.09) continue
+      const r = padRadius(i)
+      for (const s of h.courses) {
+        const note = q.releases[s]
+        if (!note || note.f >= h.f || note.t >= t) continue
+        const dx = p.x - stringX(h.s, p.y)
+        const dz = p.z + r - soundingZ(h.s, p.y, q.courses[h.s])
+        const gap = hypot(dx, dz) - r - stringRadius(h.s)
+        q.damping[s] = min(q.damping[s], glide(gap / 0.00054))
+      }
+    }
   q.focus = q.cy * 1.96
   q.manual = manual
-  q.settle = manual ? 0 : ease((t - (score.order.at(-1)?.t ?? 1000) - 1.18) / 1.04)
+  q.settle = manual ? 0 : glide((t - (score.order.at(-1)?.t ?? 1000) - 1.05) / 0.965)
+  if (q.settle) {
+    // Let the last bass ring through the first part of the bow. Bring
+    // the thumb home on the low E, the other fingers trailing loosely.
+    for (const [i, p] of q.picks.entries()) {
+      if (i === 0) {
+        p.y += 0.017 * q.settle
+        p.x = lerp(p.x, stringX(0, p.y), q.settle)
+        p.z = lerp(p.z, soundingZ(0, p.y, q.courses[0]) + stringRadius(0), q.settle)
+      } else if (i < 4) {
+        p.x += 0.013 * q.settle
+        p.y += 0.017 * q.settle
+      }
+    }
+  }
   return q
 }
