@@ -75,7 +75,7 @@ export function drawTicket(canvas, t, info) {
   text('SEAT', 30, 234, '600 10px DM', russet, 'left', 1.5)
   text(t.seat, 27, 291, '54px Baskerville, Georgia, serif', russet)
   text(info[0], 125, 248, '24px Recital')
-  text(t.seat === 'A3' ? '2 steps' : 'Step-free', 126, 272, '13px DM')
+  text(t.seat === 'A3' ? '2 steps to seat' : 'Step-free', 126, 272, '13px DM')
   text('$' + t.price + '.00 including fees', 126, 293, '13px DM')
   c.setLineDash([2, 3])
   line(12, 330, 348, 330, ink, 0.6)
