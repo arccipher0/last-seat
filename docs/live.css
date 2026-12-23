@@ -370,22 +370,68 @@ header button,
 body:not(.live) .guide {
   display: none;
 }
-#rays,
-#rays canvas {
+/* In Sound paths the camera and the plan share the same unobstructed
+   window. Its edges come from the real controls, including a saved take. */
+.live[data-mode='trace'] .stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+}
+.live[data-mode='trace'] header {
+  grid-area: 1/1/2/-1;
+}
+.live[data-mode='trace'] .intro {
+  grid-area: 3/1/4/2;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: clamp(10px, 3vw, 38px);
+  position: relative;
+  inset: auto;
+  margin: 4px var(--edge) 16px;
+}
+.live[data-mode='trace'] .transport {
+  margin-top: 0;
+}
+.live[data-mode='trace'] #listen {
+  min-height: 44px;
+}
+.live[data-mode='trace'] .stage .intro #original {
+  position: static;
+  margin-top: 0;
+  order: 1;
+  min-height: 44px;
+  text-wrap: balance;
+}
+.live[data-mode='trace'] #cue {
+  display: none;
+}
+#rays {
+  display: contents;
+}
+#rays > * {
+  z-index: 2;
+  transition: opacity 0.24s;
+}
+#rays:not(.settled) > * {
+  opacity: 0;
+}
+#rays:not(.settled) button {
+  pointer-events: none;
+}
+.rayField {
+  grid-area: 2/1/3/-1;
+  position: relative;
+  min-height: 0;
+  container-type: size;
+}
+.rayField canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-}
-#rays {
-  opacity: 0;
-  transition: opacity 0.24s;
-}
-#rays.settled {
-  opacity: 1;
-}
-#rays:not(.settled) button {
-  pointer-events: none;
+  mask-image: linear-gradient(transparent, black 12px, black calc(100% - 12px), transparent);
 }
 .listener {
   position: absolute;
@@ -393,35 +439,51 @@ body:not(.live) .guide {
   width: 46px;
   height: 46px;
   border-radius: 50%;
+}
+.listener span {
+  display: grid;
+  place-items: center;
+  width: clamp(29px, 12cqh, 46px);
+  aspect-ratio: 1;
+  border-radius: 50%;
   color: #ffddb3;
   border: 1px solid var(--gold);
-  font: bold 21px var(--display);
+  font: bold clamp(15px, 5.4cqh, 21px) var(--display);
   background: #311320;
 }
-.listener[aria-pressed='true'] {
+.listener[aria-pressed='true'] span {
   background: #ffde99;
   color: #300909;
   box-shadow:
     0 0 0 5px #ffce9f36,
     0 0 24px #f88548aa;
 }
-.live[data-mode='trace'] #cue {
-  display: none;
+#rays .listener:active {
+  opacity: 1;
 }
-.solo,
-#pathCaption {
-  position: absolute;
-  right: var(--edge);
+.listener:active span {
+  transform: scale(0.96);
+}
+.listener:disabled span {
+  background: #231317;
+  border-color: #977974;
+  color: #ccb0a9;
+  box-shadow: none;
+}
+.mix {
+  grid-area: 3/2/4/-1;
+  margin: 0 var(--edge) 16px 0;
+  text-align: right;
   text-shadow: 0 1px 5px #100;
 }
 .solo {
-  bottom: 42px;
   display: flex;
   gap: 24px;
   white-space: nowrap;
 }
 .solo button {
   font-size: 14px;
+  min-width: 44px;
   min-height: 44px;
 }
 .solo button[aria-pressed='true'] {
@@ -429,30 +491,52 @@ body:not(.live) .guide {
   box-shadow: 0 1px var(--gold);
 }
 #pathCaption {
-  bottom: 12px;
+  display: inline-block;
+  margin-top: 8px;
   font-size: 13px;
   color: #f2cfab;
 }
+@media (max-width: 960px), (max-aspect-ratio: 4/5) {
+  .live[data-mode='trace'] header {
+    display: grid;
+    grid-template-columns: 1fr auto;
+  }
+  .live[data-mode='trace'] header .modes {
+    position: static;
+    grid-area: 2/1/3/-1;
+    justify-self: center;
+    transform: none;
+  }
+}
 @media (max-width: 780px), (max-aspect-ratio: 4/5) {
-  .solo,
-  #pathCaption {
-    right: 50%;
-    transform: translateX(50%);
+  .live[data-mode='trace'] .stage {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
   }
-  .solo {
-    top: 99px;
-    bottom: auto;
-    gap: 24px;
+  .mix {
+    grid-area: 2/1/3/-1;
+    justify-self: center;
+    text-align: center;
+    margin: 0 0 4px;
   }
-  #pathCaption {
-    top: 149px;
-    bottom: auto;
-    white-space: nowrap;
+  .rayField {
+    grid-area: 3/1/4/-1;
   }
-  .listener {
-    font-size: 19px;
-    width: 43px;
-    height: 43px;
+  .live[data-mode='trace'] .intro {
+    grid-area: 4/1/5/-1;
+    justify-content: center;
+    margin: 4px var(--edge) 12px;
+  }
+  /* The upper cornice and moving wall lights can pass behind the
+     mix labels as the visitor turns the room. Shade those two rows. */
+  .live[data-mode='trace'] .stage:before {
+    content: '';
+    position: absolute;
+    grid-area: 1/1/3/-1;
+    inset: 0 0 -22px;
+    z-index: 1;
+    pointer-events: none;
+    background: linear-gradient(#0d060a26, #0d060aba calc(100% - 22px), transparent);
   }
   .live[data-mode='trace'] .stage:after {
     background: linear-gradient(
@@ -464,26 +548,132 @@ body:not(.live) .guide {
     );
   }
 }
-@media (max-width: 780px) and (max-height: 710px) {
-  .solo {
-    top: 81px;
+@media (max-width: 480px) and (orientation: portrait) {
+  .live[data-mode='trace'] .intro:has(#original:not([hidden])) {
+    justify-content: space-between;
+    gap: 9px;
   }
+  .live[data-mode='trace'] .intro #original {
+    max-width: 72px;
+    font-size: 13px;
+    text-decoration: none;
+    border-left: 1px solid #f2cfab55;
+    padding-left: 8px;
+  }
+  .live[data-mode='trace'] .intro:has(#original:not([hidden])) .transport,
+  .live[data-mode='trace'] .intro:has(#original:not([hidden])) #listen {
+    gap: 8px;
+  }
+  .live[data-mode='trace'] .intro:has(#original:not([hidden])) #listen > span + span {
+    min-width: 0;
+  }
+  .live[data-mode='trace'] :is(.disc, #replay) {
+    flex-shrink: 0;
+    width: 44px;
+  }
+}
+@media (max-width: 390px) and (orientation: portrait) {
+  .live[data-mode='trace'] .intro:has(#original:not([hidden])) {
+    min-height: 54px;
+  }
+  .live[data-mode='trace'] .intro:has(#original:not([hidden])) #listen strong {
+    font-size: clamp(15px, 4.6vw, 18px);
+    letter-spacing: -0.012em;
+    white-space: nowrap;
+  }
+  .live[data-mode='trace'] .intro:has(#original:not([hidden])) #hint {
+    font-size: 11px;
+    text-wrap: balance;
+  }
+}
+@media (max-height: 760px) and (max-width: 780px), (max-height: 540px) {
   #pathCaption {
     display: none;
-  }
-  .solo button {
-    min-height: 32px;
   }
 }
 @media (orientation: landscape) and (max-height: 540px) {
-  .solo {
-    top: auto;
-    bottom: 14px;
-    right: 4%;
+  .live[data-mode='trace'] {
+    --edge: max(3vw, env(safe-area-inset-left), env(safe-area-inset-right));
+  }
+  .live[data-mode='trace'] header {
+    display: flex;
+    padding-top: max(3px, env(safe-area-inset-top));
+  }
+  .live[data-mode='trace'] header .modes {
+    position: static;
     transform: none;
   }
-  #pathCaption {
-    display: none;
+  .live[data-mode='trace'] .stage {
+    --wing: max(25vw, calc(158px + var(--edge)));
+    grid-template-columns: var(--wing) minmax(0, 1fr) var(--wing);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .live[data-mode='trace'] .stage:before {
+    grid-row-end: 2;
+  }
+  .mix {
+    grid-area: 2/3/3/-1;
+    place-self: center;
+    margin: 0 var(--edge) 0 0;
+  }
+  .rayField {
+    grid-area: 2/2/3/3;
+  }
+  .live[data-mode='trace'] .intro {
+    grid-area: 2/1/3/2;
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    width: min(194px, calc(100% - var(--edge)));
+    place-self: center;
+    gap: 12px 9px;
+    margin: 0 0 0 var(--edge);
+  }
+  .live[data-mode='trace'] .transport {
+    display: contents;
+  }
+  .live[data-mode='trace'] .transport:has(#replay:not([hidden])) #listen > span + span {
+    min-width: 0;
+  }
+  .live[data-mode='trace'] #listen {
+    grid-area: 1/1/2/3;
+    gap: 9px;
+    justify-content: flex-start;
+    min-height: 55px;
+  }
+  .live[data-mode='trace'] #listen strong {
+    font-size: 15px;
+    letter-spacing: -0.012em;
+    white-space: nowrap;
+  }
+  .live[data-mode='trace'] #hint {
+    min-height: 28px;
+    align-items: flex-start;
+    text-wrap: balance;
+  }
+  .live[data-mode='trace'] .disc {
+    flex: none;
+    width: 44px;
+  }
+  .solo {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .solo button {
+    font-size: 13px;
+  }
+  .live[data-mode='trace'] .intro #original {
+    grid-area: 2/2/3/3;
+    justify-content: flex-start;
+    text-align: left;
+    font-size: 12px;
+    text-decoration: none;
+  }
+  .live[data-mode='trace'] .intro:has(#original[hidden]) #replay {
+    grid-area: 2/1/3/3;
+    justify-self: center;
+  }
+  .live[data-mode='trace'] footer {
+    padding-bottom: max(2.5vh, env(safe-area-inset-bottom));
   }
 }
 #live {
@@ -534,15 +724,6 @@ body:not([data-mode='orbit']) #lenses {
   }
   #lenses button {
     font-size: 13px;
-  }
-  .live[data-mode='orbit'] .stage:after {
-    background: linear-gradient(
-      #100611eb,
-      #1006119e 15%,
-      transparent 28%,
-      transparent 78%,
-      #100b0a
-    );
   }
 }
 @media (max-width: 780px), (max-aspect-ratio: 4/5) {
@@ -822,6 +1003,12 @@ body.live[data-mode='strings'] #lesson {
   font-weight: 545;
   color: #ffdaaa;
 }
+#dedication span {
+  white-space: nowrap;
+}
+#dedication i {
+  font: italic 1.16em var(--display);
+}
 #dedication svg {
   width: 20px;
   height: 20px;
@@ -964,7 +1151,7 @@ body:not([data-mode='dedication']) #screening,
     font-size: 18px;
   }
 }
-@media (max-width: 412px) {
+@media (max-width: 424px) {
   .live .brand {
     font-size: 16px;
     gap: 7px;
@@ -1027,11 +1214,20 @@ body:not([data-mode='dedication']) #screening,
   .live .brand img {
     display: block;
   }
-  .live .modes {
-    left: 42%;
-  }
   .live .modes button {
     font-size: 11px;
+  }
+}
+/* In short landscape windows all three controls share one line. */
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 960px) {
+  .live .modes {
+    position: static;
+    transform: none;
+  }
+}
+@media (max-width: 383px), (orientation: landscape) and (max-height: 540px) and (max-width: 504px) {
+  .live #dedication svg {
+    display: none;
   }
 }
 #duetName {
@@ -1041,4 +1237,226 @@ body:not([data-mode='dedication']) #screening,
   font: italic 23px var(--display);
   color: #ffe5ba;
   text-shadow: 0 1px 6px #0a0208;
+}
+
+/* Keep the controls below the last line of the actual masthead. */
+.live[data-mode='strings'] .trainer {
+  top: max(13%, calc(var(--header-end, 90px) + 4px));
+}
+.live[data-mode='strings'] #actions {
+  bottom: max(3.4%, env(safe-area-inset-bottom));
+}
+.live[data-mode='strings'] :is(#phrase, #frets) {
+  bottom: max(12%, calc(env(safe-area-inset-bottom) + 52px));
+}
+.live[data-mode='orbit'] .intro {
+  top: auto;
+  bottom: max(14px, env(safe-area-inset-bottom));
+}
+/* Ivory keys can travel the full width of the stage. End the shade
+   relative to the last control, including the extra row on phones. */
+.live[data-mode='orbit'] .stage:after {
+  --last-row: calc(var(--header-end, 68px) - 9px);
+  --lower-row: max(46px, calc(3.5vh + 32px), calc(env(safe-area-inset-bottom) + 30px));
+  --falloff: clamp(48px, 11vh, 122px);
+  background: linear-gradient(
+    #0e060ae9,
+    #0e060ac1 var(--last-row),
+    transparent calc(var(--last-row) + var(--falloff)),
+    transparent calc(100% - var(--lower-row) - var(--falloff)),
+    #100b0aba calc(100% - var(--lower-row)),
+    #100b0af4
+  );
+}
+@media (max-width: 1000px), (max-aspect-ratio: 4/5) {
+  .live[data-mode='orbit'] .stage:after {
+    --last-row: calc(var(--header-end, 100px) + 34px);
+  }
+  .live[data-mode='orbit'] #lenses {
+    top: calc(var(--header-end, 100px) + 2px);
+    bottom: auto;
+  }
+}
+@media (max-width: 960px), (max-aspect-ratio: 4/5) {
+  .live[data-mode='seat'] .intro {
+    top: calc(var(--header-end, 100px) + 7px);
+  }
+}
+@media (orientation: portrait) and (max-height: 760px) {
+  .live[data-mode='seat'] .intro {
+    top: calc(var(--header-end, 83px) + 6px);
+  }
+  .live[data-mode='strings'] .trainer {
+    top: max(12.5%, calc(var(--header-end, 83px) + 2px));
+  }
+}
+@media (max-height: 620px) and (min-height: 541px) {
+  .live[data-mode='strings'] #promptNote {
+    margin-top: 3px;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .live:not([data-mode='trace']) {
+    --edge: max(3.5vw, env(safe-area-inset-left), env(safe-area-inset-right));
+  }
+  .live[data-mode='orbit'] .stage:after {
+    --last-row: calc(var(--header-end, 47px) - 8px);
+  }
+  .live[data-mode='orbit'] #lenses {
+    top: auto;
+    bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .live[data-mode='orbit'] .intro {
+    bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .live[data-mode='seat'] .intro {
+    top: auto;
+    text-align: left;
+  }
+  .live[data-mode='seat'] .intro:not(:has(#original:not([hidden]))) .date {
+    display: block;
+    font-size: 11px;
+  }
+  .live[data-mode='strings'] .trainer {
+    top: var(--header-end, 47px);
+  }
+  .live[data-mode='strings'] #actions {
+    bottom: max(3px, env(safe-area-inset-bottom));
+  }
+  .live[data-mode='strings'] :is(#phrase, #frets) {
+    bottom: max(39px, calc(env(safe-area-inset-bottom) + 34px));
+  }
+  #screening {
+    padding-inline: var(--edge);
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 695px) {
+  .live[data-mode='orbit'] #lenses {
+    gap: 12px;
+  }
+  .live[data-mode='orbit'] .transport:has(#replay:not([hidden])) #listen > span + span {
+    min-width: 0;
+  }
+  .live[data-mode='orbit'] #hint {
+    display: none;
+  }
+  .live[data-mode='orbit'] #listen strong {
+    font-size: 16px;
+  }
+}
+@media (orientation: portrait) and (max-height: 799px) {
+  .live[data-mode='seat'] .intro:not(:has(#original:not([hidden]))) .date {
+    display: block;
+    font-size: 12px;
+  }
+}
+@media (orientation: portrait) and (max-height: 675px) {
+  .live[data-mode='seat'] .intro:has(#original[hidden]) .eyebrow {
+    display: flex;
+    font-size: 9px;
+  }
+  .live[data-mode='seat'] .intro h1 {
+    font-size: 30px;
+  }
+}
+
+@media (orientation: portrait) and (max-height: 539px) {
+  .live:is([data-mode='seat'], [data-mode='trace']) main,
+  .live:is([data-mode='seat'], [data-mode='trace']) #live {
+    min-height: 450px;
+  }
+  .live[data-mode='seat'] .intro:has(#original[hidden]) .eyebrow {
+    display: none;
+  }
+  .live[data-mode='seat'] :is(.intro, [data-current='A3'] .intro) {
+    bottom: 4px;
+  }
+  .live[data-mode='seat'] .intro h1 {
+    font-size: 27px;
+  }
+  .live:is([data-mode='seat'], [data-mode='trace']) .buy {
+    padding-block: 5px;
+  }
+  .live:is([data-mode='seat'], [data-mode='trace']) #choices {
+    padding-block: 6px;
+  }
+  .live:is([data-mode='seat'], [data-mode='trace']) footer {
+    gap: 6px;
+  }
+  .live[data-mode='seat'] .date {
+    line-height: 1;
+  }
+  .live[data-mode='trace'] .intro {
+    margin-block: 1px 4px;
+  }
+  .live[data-mode='trace'] .mix {
+    margin: 0;
+  }
+  .live[data-mode='trace'] .solo button {
+    min-height: 36px;
+  }
+  .live[data-mode='strings'] #promptNote {
+    margin-top: 1px;
+  }
+}
+
+@media (orientation: portrait) and (max-height: 486px) {
+  .live[data-mode='trace'] footer .caption {
+    display: none;
+  }
+}
+
+@media (orientation: landscape) and (min-height: 541px) and (max-width: 780px) {
+  .live[data-mode='seat'] .intro {
+    text-align: left;
+    width: max-content;
+  }
+  .live[data-mode='seat'] .intro:not(:has(#original:not([hidden]))) .date {
+    display: block;
+    font-size: 12px;
+  }
+}
+/* The recital stays within reach after printing. */
+#encore {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+  margin-top: 5px;
+}
+#encore button {
+  min-height: 42px;
+  margin: 0;
+}
+#watch {
+  color: #ffdcab;
+  font-size: 14px;
+  gap: 7px;
+}
+#watch svg {
+  width: 16px;
+  height: 16px;
+}
+#watch i {
+  font: italic 18px var(--display);
+}
+#watch:hover,
+#watch:focus-visible {
+  color: var(--white);
+}
+body:not(.live) #watch {
+  display: none;
+}
+@media (max-height: 690px), (max-width: 369px) {
+  #encore {
+    gap: 14px;
+    margin-top: 1px;
+  }
+  #encore button {
+    min-height: 36px;
+    font-size: 13px;
+  }
+  #watch i {
+    font-size: 16px;
+  }
 }

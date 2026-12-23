@@ -6,7 +6,7 @@ const $ = (sel) => document.querySelector(sel)
 const all = (sel) => Array.from(document.querySelectorAll(sel))
 const label = (sel, value) => ($(sel).textContent = value)
 const seatInfo = {
-  A3: ['Front left', 'Low, angled view of the guitar · 2 steps', 'String detail'],
+  A3: ['Front left', 'Low, angled view of the guitar · 2 steps to seat', 'String detail'],
   F9: ['Under balcony', 'Centered view of the stage · Step-free', 'Full room sound'],
 }
 let current = 'F9',
@@ -93,37 +93,37 @@ const choices = all('[data-seat]')
 let available = Object.keys(seats)
 function map() {
   const plan = $('#plan')
-  if (plan.firstChild) {
-    for (const point of plan.querySelectorAll('[data-marker]'))
-      point.dataset.location = point.dataset.marker === current ? 'active' : 'inactive'
-    return
+  if (!plan.firstChild) drawPlan(plan)
+  for (const point of plan.querySelectorAll('[data-marker]')) {
+    const id = point.dataset.marker
+    const sold = !available.includes(id)
+    point.dataset.location = sold ? 'sold' : id === current ? 'active' : 'inactive'
+    point.querySelector('title').textContent = id + ' · ' + (sold ? 'Sold' : seatInfo[id][0])
   }
+}
+function drawPlan(plan) {
   let s =
     '<text x="70" y="10" text-anchor="middle">STAGE</text><path d="M25 14Q70 22 115 14" stroke="currentColor" stroke-width="1.4" fill="none"/>'
+  let marks = ''
   for (let r = 0; r < 8; r++)
     for (let i = 0; i < rowSize(r); i++) {
       const offset = chairX(r, i)
       const x = 70 + offset * 12.4,
         y = 25 + r * 7.5 - 0.1 * offset ** 2
       const name = r === 0 && i === 2 ? 'A3' : r === 5 && i === 8 ? 'F9' : ''
-      s +=
-        '<circle cx="' +
-        x +
-        '" cy="' +
-        y +
-        '" r="' +
-        (name ? 4.05 : 2.15) +
-        '" ' +
-        (name
-          ? 'data-marker="' +
-            name +
-            '" data-location="' +
-            (name === current ? 'active' : 'inactive') +
-            '"'
-          : 'opacity=".54"') +
-        '/>'
+      if (name)
+        marks += `<g data-marker="${name}" transform="translate(${x} ${y})">
+          <title></title><circle r="4.05"/><rect class="hit" x="-4" y="-4" width="8" height="8" rx="4"/>
+        </g>`
+      else s += `<circle cx="${x}" cy="${y}" r="2.15" opacity=".54"/>`
     }
-  plan.innerHTML = s
+  // The small plan is a second hit area for the existing seat buttons.
+  // Keep one source of truth for keyboard, touch and sold-seat behaviour.
+  plan.innerHTML = s + marks
+  for (const point of plan.querySelectorAll('[data-marker]')) {
+    const control = choices.find((choice) => choice.dataset.seat === point.dataset.marker)
+    point.onclick = () => control.click()
+  }
 }
 const shots = all('[data-camera]')
 function view() {
@@ -223,7 +223,7 @@ for (const dialog of all('dialog')) {
   b.className = 'sound-toggle'
   b.hidden = true
   b.onclick = () => $('#listen').click()
-  dialog.firstElementChild.append(b)
+  ;(dialog.querySelector('#encore') || dialog.firstElementChild).append(b)
 }
 $('#program').onclick = () => $('#info').showModal()
 document.addEventListener('keydown', (e) => {
@@ -401,6 +401,12 @@ function showTicket(animate = false) {
   receipt.classList.toggle('advance', animate)
   receipt.showModal()
   document.fonts.ready.then(() => drawTicket(sheet, t, seatInfo[t.seat]))
+}
+$('#watch').onclick = () => {
+  if (!ticket || !live) return
+  receipt.close()
+  select(ticket.seat)
+  $('#dedication').click()
 }
 $('#reset').onclick = reset
 $('#save').onclick = () => {

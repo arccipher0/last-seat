@@ -359,11 +359,30 @@ footer {
 }
 #plan [data-location] {
   fill: var(--red);
+  cursor: pointer;
+}
+#plan .hit {
+  stroke: transparent;
+  stroke-width: 22;
+  fill: transparent;
+  vector-effect: non-scaling-stroke;
+  touch-action: manipulation;
+}
+#plan [data-location='sold'] {
+  fill: #856b51;
+  opacity: 0.54;
+  cursor: default;
 }
 #plan [data-location='inactive'] {
   fill: none;
   stroke: var(--red);
   stroke-width: 1.4;
+}
+@media (hover: hover) {
+  #plan [data-location='inactive']:hover {
+    fill: var(--red);
+    fill-opacity: 0.36;
+  }
 }
 #choices {
   display: grid;
@@ -836,6 +855,7 @@ hr {
     grid-row: 1;
     grid-column: 2;
     justify-self: end;
+    margin-right: 9px;
     font-size: 16px;
   }
   .details {
@@ -966,7 +986,7 @@ hr {
     line-height: 1;
   }
 }
-@media (min-aspect-ratio: 81/100) and (max-width: 780px),
+@media (orientation: landscape) and (max-width: 780px),
   (orientation: landscape) and (max-height: 540px) {
   main {
     min-height: 320px;
@@ -1041,6 +1061,7 @@ hr {
     font-size: 13px;
   }
   .price {
+    margin-right: 0;
     grid-column: 3;
   }
   .number {
