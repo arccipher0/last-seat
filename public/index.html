@@ -48,7 +48,7 @@
         <canvas
           id="live"
           role="img"
-          aria-label="A carved guitarist in a scarlet gown performs inside a 3D concert hall. Drag to explore and pinch to zoom."
+          aria-label="A carved guitarist in a scarlet gown performs inside a 3D concert hall. Drag the stage to turn the view and pinch to zoom."
         ></canvas>
         <header>
           <div class="brand"><img src="/mark.svg" alt="" />Last Seat</div>
@@ -76,11 +76,11 @@
             </button>
           </nav>
           <div class="house">
-            <button id="dedication" aria-label="Watch For Mamá, a one-minute dedication">
+            <button id="dedication" aria-label="Watch film, For Mamá, one minute">
               <svg viewBox="0 0 24 24">
                 <circle cx="12" cy="12" r="10" />
                 <path d="M10 8v8l6-4z" fill="currentColor" /></svg
-              >For Mamá <small>1:00</small></button
+              ><span>Film · <i>For Mamá</i></span> <small>1:00</small></button
             ><button id="program" aria-label="Program">
               <svg><use href="#book" /></svg><span>Program</span>
             </button>
@@ -160,7 +160,7 @@
           <div id="choices" role="group" aria-label="Compare seats">
             <button data-seat="A3" aria-pressed="false">
               <span class="number">A3</span>
-              <span class="details"><b>Front left</b><small>2 steps</small></span>
+              <span class="details"><b>Front left</b><small>2 steps to seat</small></span>
               <span class="price">$48</span
               ><span class="radio"
                 ><svg><use href="#check" /></svg
@@ -214,7 +214,7 @@
           <p>
             Drag to walk around Elena. Pinch or scroll to move closer. Play guitar lets you pull the
             strings yourself. Try the opening or make up a tune and hear Elena play it back from
-            either seat.
+            either seat. On a keyboard use 1 for the highest string through 6 for the lowest.
           </p>
           <p>
             In Sound paths, the dots travel at one twentieth the speed of sound. The music plays at
@@ -275,6 +275,15 @@
           <button id="save">
             <svg><use href="#down" /></svg>Download ticket</button
           ><button id="reset">Try again</button>
+        </div>
+        <div id="encore">
+          <button id="watch" aria-label="Watch For Mamá from your seat, one minute">
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="10" />
+              <path d="M10 8v8l6-4z" fill="currentColor" />
+            </svg>
+            <span>Watch <i>For Mamá</i></span>
+          </button>
         </div>
       </div>
     </dialog>

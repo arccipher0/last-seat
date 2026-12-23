@@ -435,7 +435,15 @@ export function createAudio(onState = () => {}) {
     recital(notes, delay = 0, continuation = null) {
       if (closed || !notes?.length) return
       const events = notes
-        .map(({ s, f, t, v, position, variation }) => ({ s, f, t, v, position, variation }))
+        .map(({ s, f, t, v, position, variation, grip }) => ({
+          s,
+          f,
+          t,
+          v,
+          position,
+          variation,
+          grip,
+        }))
         .sort((a, b) => a.t - b.t)
       const zero = events[0].t
       for (const note of events) {
@@ -468,6 +476,14 @@ export function createAudio(onState = () => {}) {
     playFrom: (seconds, delay = 0) => start(true, seconds, delay),
     pause,
     time,
+    // The transport and its timeline start at zero. Let the hands use
+    // the silent lead-in to a visitor's take to prepare the first stroke.
+    leadIn: () =>
+      state === 'loading' && score
+        ? -0.4
+        : state === 'playing'
+          ? Math.min(0, ctx.currentTime - origin)
+          : 0,
     duration,
     isolate(next = 'all') {
       part = next

@@ -10,6 +10,8 @@ The builder copies the live scene, makes asset URLs relative and substitutes [a 
 
 `npm test` needs only Node. It runs two servers on separate threads with separate connections to the same temporary database. The suite tests 20 races, concurrent duplicate requests, a proxy that discards a committed response, server restart, key misuse, independent resets and invalid inputs.
 
+The same command runs the performance tests, including the 317 string events, the hand and instrument geometry, the light on the carving, the framing on small screens and the audio paths. The standalone fingering check below repeats a subset.
+
 The optional browser checks use Playwright with installed Google Chrome. If needed, run `npm install --ignore-scripts` for the development dependency. Audio measurements and the proof clip also use FFmpeg and FFprobe.
 
 - `node tests/fingering.mjs` verifies the chart, contact geometry, sustained notes, fast strokes, movable wrist and bow. This check only needs Node.

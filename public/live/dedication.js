@@ -1,20 +1,23 @@
 import * as T from '../vendor/three.module.min.js'
 // Camera marks in metres, scored to the rubato of this recording.
 // Time, minimum width, iris, first and last [eye, centre, film height, roll].
+const strings = 21.84,
+  turn = 40.143,
+  letter = 43.49
 const cuts = [
   [
     0,
     0.203,
     16,
-    [0.265, 1.589, 0.49, -0.119, 1.599, 0.177, 0.209, 0.22],
+    [0.229, 1.616, 0.497, -0.138, 1.61, 0.177, 0.198, 0.22],
     [0.028, 1.73, 0.61, -0.129, 1.609, 0.189, 0.34, 0.074],
   ],
   [
     4.164,
     0.253,
     13,
-    [0.628, 1.742, 0.493, 0.297, 1.78, 0.175, 0.226, 0.17],
-    [0.258, 1.9, 0.608, 0.285, 1.782, 0.173, 0.321, 0.059],
+    [0.741, 1.87, 0.514, 0.313, 1.764, 0.175, 0.212, 0.179],
+    [0.569, 1.945, 0.657, 0.293, 1.758, 0.173, 0.258, 0.076],
   ],
   [
     7.929,
@@ -32,59 +35,47 @@ const cuts = [
   ],
   [
     18.72,
-    0.513,
-    10,
-    [0.759, 2.28, -0.704, 0.069, 1.868, 0.021, 0.837, 0.079],
-    [0.329, 2.35, -0.945, 0.053, 1.912, 0.011, 0.748, 0.015],
+    0.736,
+    8,
+    [0.68, 2.642, -0.752, 0.106, 1.86, 0.195, 1.092, 0.039],
+    [0.139, 2.36, -1.04, 0.047, 1.875, 0.161, 0.951, 0.01],
   ],
   [
-    21.84,
-    0.33,
-    12,
-    [0.019, 1.883, 0.52, -0.117, 1.618, 0.17, 0.293, 0.271],
-    [0.418, 1.74, 0.433, -0.136, 1.602, 0.179, 0.218, 0.283],
-  ],
-  [
-    26.46,
-    0.346,
-    15,
-    [0.631, 1.863, 0.413, 0.075, 1.702, 0.175, 0.373, 0.12],
-    [0.419, 1.911, 0.51, 0.191, 1.741, 0.165, 0.278, 0.06],
+    strings,
+    0.189,
+    11,
+    [-0.515, 1.357, 0.408, -0.132, 1.59, 0.155, 0.174, 0.215],
+    [0.394, 1.906, 0.533, 0.18, 1.735, 0.174, 0.241, 0.069],
+    [0.184, 1.872, 0.811, 0.043, 1.667, 0.151, 0.375, 0.252],
   ],
   [
     30.873,
-    0.758,
-    8,
-    [1.053, 1.622, 1.66, -0.032, 1.839, 0.05, 0.983, 0.057],
-    [-0.028, 1.44, 1.48, 0.003, 1.835, 0.018, 1.023, 0.0],
+    1.258,
+    6,
+    [0.671, 1.421, 1.645, 0.002, 1.766, 0.034, 1.179, 0.019],
+    [0.126, 1.71, 2.335, 0.02, 1.43, 0.0, 2.18, 0],
   ],
   [
     36.589,
     0.24,
     14,
-    [-0.541, 2.163, 0.187, -0.052, 2.047, 0.033, 0.36, -0.04],
-    [-0.439, 2.002, 0.404, -0.023, 2.024, 0.042, 0.263, 0],
+    [-0.541, 2.163, 0.187, -0.052, 2.058, 0.033, 0.399, -0.04],
+    [-0.429, 2.016, 0.412, -0.021, 2.056, 0.042, 0.346, 0],
   ],
   [
-    40.143,
+    turn,
     0.852,
     9,
     [-0.225, 1.91, -0.998, -0.33, 1.747, 0.28, 1.37, 0],
     [-0.526, 2.26, -0.752, -0.421, 1.666, 0.256, 1.254, -0.051],
   ],
   [
-    43.49,
-    0.406,
-    11,
-    [-0.567, 1.238, 1.447, -0.925, 0.62, 2.341, 0.609, -0.089],
-    [-0.82, 1.093, 1.773, -0.92, 0.554, 2.296, 0.473, -0.03],
-  ],
-  [
-    45.77,
-    0.384,
+    letter,
+    0.386,
     5,
-    [-0.975, 1.089, 2.016, -0.916, 0.541, 2.293, 0.411, -0.08],
-    [-0.882, 1.002, 2.154, -0.912, 0.541, 2.29, 0.36, 0.04],
+    [-0.567, 1.238, 1.447, -0.925, 0.62, 2.341, 0.609, -0.089],
+    [-0.941, 1.093, 2.022, -0.917, 0.542, 2.289, 0.411, -0.059],
+    [-0.926, 1.024, 2.112, -0.913, 0.541, 2.282, 0.376, -0.054],
   ],
   [
     53.31,
@@ -97,24 +88,148 @@ const cuts = [
     57.075,
     0.899,
     9,
-    [-0.24, 1.541, 1.891, 0.005, 1.799, 0.044, 1.186, 0.0],
-    [-0.47, 1.554, 2.117, 0.005, 1.729, 0.044, 1.373, 0.0],
+    [-0.746, 1.767, 1.554, -0.013, 1.804, 0.04, 1.081, 0.0],
+    [-0.922, 1.13, 2.34, 0.002, 1.684, 0.057, 1.442, 0.0],
   ],
 ]
+// In a tall frame the space above the hand can carry Elena's face.
+// Keep that relationship through the cuts. These lens shifts are scored,
+// never steered by individual notes. Width, then x and y at both ends.
+const portrait = [
+  [0.222, 0.004, -0.02, 0.005, 0.008],
+  [0.309, -0.016, 0.001, 0.037, 0.048],
+  [0.354, -0.014, -0.027, -0.026, -0.041],
+  [1.121, 0, 0.002, -0.024, -0.033],
+  [0.883, 0.005, 0.013, -0.052, -0.061],
+  [0.245, 0.009, -0.043, 0.022, 0.039],
+  [1.275, 0.028, 0.008, -0.039, -0.076],
+  [0.306, -0.015, -0.049, -0.038, -0.068],
+  [1.081, -0.174, -0.189, -0.052, -0.063],
+  [0.38, 0, 0, 0, 0],
+  [0.297, -0.016, -0.025, -0.027, -0.028],
+  [1.08, -0.012, 0.027, -0.035, -0.072],
+]
+export function filmCamera(cam) {
+  const target = new T.Vector3(),
+    forward = new T.Vector3(),
+    mark = new T.Vector3()
+  return function move(time, reduced = false) {
+    const i = cuts.findLastIndex(([start]) => time >= start)
+    const [t, width, iris, a, b, c] = cuts[i]
+    const u = T.MathUtils.clamp((time - t) / ((cuts[i + 1]?.[0] ?? 60) - t), 0, 1)
+    const k = reduced ? 0.5 : u * (0.47 + u * 1.59 - u * u * 1.06)
+    const point = a.map((v, j) => v + (b[j] - v) * k)
+    const tall =
+      t === letter
+        ? 1 - T.MathUtils.smoothstep(cam.aspect, 0.82, 1.08)
+        : 1 - T.MathUtils.smoothstep(cam.aspect, 0.68, 1.18)
+    const [w, l0, l1, v0, v1] = portrait[i]
+    let moveX = T.MathUtils.lerp(l0, l1, k),
+      moveY = T.MathUtils.lerp(v0, v1, k)
+    let approach = 1,
+      minimum = T.MathUtils.lerp(width, w, tall),
+      aperture = iris
+    if (t === strings) {
+      // Keep both hands in the same take. Come out over the waist of the
+      // guitar, then in to the heel. Ease to rest over the high position.
+      const phase = reduced ? 0.5 : u
+      const step = phase * phase * (3 - 2 * phase)
+      const arc = Math.sin(Math.PI * phase) ** 2
+      const pass = (first, through, last) =>
+        T.MathUtils.lerp(first, last, step) + (through - 0.5 * (first + last)) * arc
+      for (let j = 0; j < a.length; j++) point[j] = pass(a[j], c[j], b[j])
+      minimum = pass(w, 0.621, 0.457) * T.MathUtils.lerp(width / w, 1, tall)
+      moveX = pass(l0, 0.015, l1)
+      moveY = pass(v0, 0.089, v1)
+      aperture = pass(iris, 6.75, 13 - 5 * tall)
+    }
+    if (t === letter) {
+      // One continuous approach from the seat number to the hand.
+      // Follow an arc so perspective eases before the first line is read.
+      const d = reduced ? 0.388 : T.MathUtils.clamp((time - t) / 3.96, 0, 1)
+      approach = d * (0.73 + d * (1.54 - 1.27 * d))
+      const linger = reduced ? 0.018 : T.MathUtils.smoothstep(u, 0.18, 1.07)
+      const blend = (a, b, c) => a + (b - a) * approach + (c - b) * linger
+      for (let j = 0; j < a.length; j++) point[j] = blend(a[j], b[j], c[j])
+      // Hold the plaque above the page for two seconds before tipping
+      // towards the inscription. Preserve both in the stationary view.
+      const hold = Math.sin(approach * Math.PI) ** 2
+      point[4] += 0.037 * hold
+      point[6] += 0.054 * hold
+      const angle = ([x, , z, tx, , tz]) => Math.atan2(x - tx, tz - z)
+      const span = ([x, , z, tx, , tz]) => Math.hypot(x - tx, tz - z)
+      const yaw = blend(angle(a), angle(b), angle(c))
+      const length = blend(span(a), span(b), span(c))
+      point[0] = point[3] + length * Math.sin(yaw)
+      point[2] = point[5] - length * Math.cos(yaw)
+    }
+    const [x, y, z, tx, ty, tz, h, roll] = point
+    cam.clearViewOffset()
+    cam.position.set(x, y, z)
+    if (t === turn)
+      cam.position.x += 0.089 * k * (1 - T.MathUtils.smoothstep(cam.aspect, 0.7, 1.12))
+    target.set(tx, ty, tz)
+    cam.up.set(0, 1, 0)
+    cam.lookAt(target)
+    cam.rotateZ(roll)
+    const r = target.distanceTo(cam.position)
+    const gate = Math.max(h, (minimum + 0.032 * (1 - approach)) / cam.aspect)
+    const full = t === letter ? Math.max(gate, 0.706) : gate
+    const height = T.MathUtils.lerp(gate, full, tall)
+    cam.fov = (360 / Math.PI) * Math.atan(height / (2 * r))
+    if (tall > 0) {
+      if (t === letter) {
+        // A tall frame can hold the brass number as well as the
+        // signature. Ease the shift against the upper edge of the rim.
+        cam.worldToLocal(mark.set(-0.91956, 0.81502, 2.47609))
+        const rise = (mark.y * r) / -mark.z - 0.434 * full
+        moveY += 0.5 * (rise + Math.sqrt(rise * rise + 0.00031))
+      }
+      cam.setViewOffset(
+        cam.aspect,
+        1,
+        (moveX * tall) / height,
+        (-moveY * tall) / height,
+        cam.aspect,
+        1,
+      )
+    }
+    cam.near = 0.032
+    cam.updateProjectionMatrix()
+    cam.updateMatrixWorld()
+    cam.userData.beamDistance = r
+    cam.userData.focus = r
+    cam.userData.iris = aperture + 6 * (1 - approach)
+    cam.userData.rack = t === turn
+    if (t === turn) {
+      // Pull focus from the comb to the letter as her head turns.
+      // Interpolate optical power so the highlights open continuously.
+      forward.copy(target).sub(cam.position).normalize()
+      const near = mark.set(0, 2.008, -0.064).sub(cam.position).dot(forward)
+      const far = mark.set(-0.919, 0.574, 2.31).sub(cam.position).dot(forward)
+      const pull = reduced ? 0.63 : T.MathUtils.smoothstep(u, 0.22, 0.94)
+      cam.userData.focus = 1 / T.MathUtils.lerp(1 / near, 1 / far, pull)
+    }
+    return i
+  }
+}
+
 const $ = (s) => document.querySelector(s)
 export function direct({ cam, music, state, to, reduced, stage, select, current }) {
-  const target = new T.Vector3()
+  const frameCamera = filmCamera(cam)
   const bar = $('#screening'),
     range = $('#seek'),
     toggle = $('#pauseFilm'),
     button = $('#dedication')
-  let last = 0,
+  let opening = false,
+    last = 0,
     active = false,
     dragging = false,
     at = 0,
     previous = '',
     resume = false
   const wake = () => {
+    opening = false
     last = performance.now()
     bar.classList.remove('hush')
   }
@@ -130,6 +245,9 @@ export function direct({ cam, music, state, to, reduced, stage, select, current 
     previous = ''
     toggle.focus({ preventScroll: true })
     wake()
+    // Let the opening shot clear early. A touch or keyboard gesture
+    // restores the longer reading interval at any point in the film.
+    opening = true
   }
   $('#ear').onclick = () => {
     const next = current() === 'F9' ? 'A3' : 'F9'
@@ -176,24 +294,7 @@ export function direct({ cam, music, state, to, reduced, stage, select, current 
     else at = time
     const elapsed = time
     time = music.phraseTime(time)
-    const i = cuts.findLastIndex(([start]) => time >= start)
-    const [t, width, iris, a, b] = cuts[i]
-    const u = T.MathUtils.clamp((time - t) / ((cuts[i + 1]?.[0] ?? 60) - t), 0, 1)
-    const k = reduced.matches ? 0.5 : u * (0.47 + u * 1.59 - u * u * 1.06)
-    const [x, y, z, tx, ty, tz, h, roll] = a.map((v, j) => v + (b[j] - v) * k)
-    cam.clearViewOffset()
-    cam.position.set(x, y, z)
-    target.set(tx, ty, tz)
-    cam.up.set(0, 1, 0)
-    cam.lookAt(target)
-    cam.rotateZ(roll)
-    const r = target.distanceTo(cam.position)
-    cam.fov = (360 / Math.PI) * Math.atan(Math.max(h, width / cam.aspect) / (2 * r))
-    cam.near = 0.032
-    cam.updateProjectionMatrix()
-    cam.updateMatrixWorld()
-    cam.userData.focus = r
-    cam.userData.iris = iris
+    const i = frameCamera(time, reduced.matches)
     if (!dragging) {
       range.max = music.duration()
       range.value = elapsed
@@ -224,9 +325,10 @@ export function direct({ cam, music, state, to, reduced, stage, select, current 
       )
     }
     $('#duetName').hidden = !music.joined() || time >= 4.164
-    bar.classList.toggle('hush', playing && performance.now() - last > 2200)
+    const dwell = opening && !music.joined() ? 1080 : 2200
+    bar.classList.toggle('hush', !dragging && playing && performance.now() - last > dwell)
     const text =
-      i === 11
+      cuts[i][0] === letter && (reduced.matches || time > 45.452)
         ? 'Beside a rose on the empty seat, a letter reads “Mamá, I finally learned the rest of your ringtone. Elena.”'
         : ''
     if ($('#inscription').textContent !== text) $('#inscription').textContent = text

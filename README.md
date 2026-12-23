@@ -26,6 +26,12 @@ On a second visit, open **Play guitar**. Follow the lit strings. Hesitate on a n
 
 ![Carved fingertips above six strings and a decorated soundhole](media/Hand.jpg)
 
+### Cantabile · a closer look
+
+At 20.72 seconds, watch the [fretting hand](public/live/fret-hand.js). Three fingers stay planted while the fourth reaches for the next bass note. At 38 seconds, the melody lifts Elena’s chin. The [breathing and posture cues](public/live/phrasing.js) move the guitar with her. Each [earring](public/live/pendants.js) settles in its own time.
+
+The rose in her hair is smaller than a fingernail on a phone screen. To keep light steady across its petals as she turns, a [small ray tracer](tools/light/transfer.cpp) measures which parts of the carving can see each lamp. The [browser](public/live/portrait.js) interpolates those measurements as she plays.
+
 ### One instrument, two performances
 
 A [score of 317 string events](public/live/score.js) drives the articulated hands during the recording. The [fingering solver](public/live/fingering.js) carries held notes across chord changes. Its decisions are a playable interpretation of the music. Fast shifts and crowded chords are approximations.
@@ -78,10 +84,9 @@ The selection on screen has no effect on inventory. A confirmation creates a fre
 
 ```sh
 npm test
-node tests/fingering.mjs
 ```
 
-The first command tests the box office. The second checks the hand model against the score. Neither needs a dependency install. [More checks and Pages export instructions](TESTING.md).
+The Node suite checks booking, hand contacts, articulation, lighting, shot framing and audio. It runs without installing dependencies. [More checks and Pages export instructions](TESTING.md).
 
 ### Credits and music
 

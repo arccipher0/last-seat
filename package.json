@@ -7,7 +7,7 @@
   },
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test tests/*.test.mjs",
+    "test": "node --test tests/*.test.mjs tests/fingering.mjs",
     "check:browser": "node tests/browser.mjs",
     "pages": "node scripts/pages.mjs"
   },

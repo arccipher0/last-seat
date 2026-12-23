@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js'
 
-// A repeat from a single loom. Centre the flower on the gold oval that is
-// modelled separately, so its thread and the trim meet even on a deep fold.
+// A repeat from a single loom. Couch the gold onto the same piece of
+// silk. Separate wire on a finely pleated surface can break up as it turns.
 export function brocade(base, dark = false, bodice = false) {
   if (typeof document === 'undefined') return base.clone()
   const canvas = document.createElement('canvas')
@@ -100,10 +100,23 @@ export function brocade(base, dark = false, bodice = false) {
     bead(0, 0, 12, gold)
     bead(0, 0, 8, silk)
     bead(0, 0, 4, thread)
+    for (const [r, width, color] of [
+      [55, 5, shade],
+      [55, 2.9, gold],
+      [54.4, 1, thread],
+    ]) {
+      g.beginPath()
+      g.arc(0, 0, r, 0, 2 * Math.PI)
+      g.lineWidth = width
+      g.strokeStyle = color
+      g.stroke()
+    }
     g.fillStyle = shade
     g.fillRect(-128, 57, 256, 42)
     g.fillStyle = gold
-    for (let y of [60, 84, 89]) g.fillRect(-128, y, 256, y === 89 ? 1 : 3)
+    for (let y of [57, 60, 84, 89]) g.fillRect(-128, y, 256, y === 89 ? 1 : 3)
+    g.fillStyle = thread
+    g.fillRect(-128, 58, 256, 1.2)
     for (let x = -128; x < 128; x += 16) {
       leaf(x, 80, 0.88, 4, 19, gold)
       bead(x + 2, 69, 2.5, silk)

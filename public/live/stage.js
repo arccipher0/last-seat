@@ -9,6 +9,8 @@ import { createGuitar } from './guitar.js'
 import { createPlayer } from './player.js'
 import { createHall } from './hall.js'
 import { notes } from './score.js'
+import { penumbra } from './penumbra.js'
+import { portrait, readPortrait } from './portrait.js'
 import { lighting } from './lighting.js'
 import { cameraRig } from './camera.js'
 import { seats } from '../room.js'
@@ -28,7 +30,11 @@ export async function perform({ music, state, current, select, fallback }) {
   })
   renderer.toneMapping = T.ACESFilmicToneMapping
   renderer.shadowMap.enabled = true
+  // The first pass (sometimes the floor mirror) generates this frame's
+  // shadow map. Every view of the stage then sees the very same gesture.
+  renderer.shadowMap.autoUpdate = false
   renderer.shadowMap.type = T.PCFSoftShadowMap
+  const lightData = readPortrait().catch(() => null)
   const render = film(renderer)
   const scene = new T.Scene()
   scene.background = new T.Color(0x14090f)
@@ -38,9 +44,12 @@ export async function perform({ music, state, current, select, fallback }) {
   const guitar = createGuitar()
   scene.add(guitar)
   const player = createPlayer(scene, guitar),
-    hall = createHall(scene)
+    hall = createHall(scene, player.hem)
+  const occluders = [player.body.parent, guitar]
   const reflect = reflection(renderer, hall, letter(scene))
   const twilight = night(scene)
+  const relight = portrait(player.head, await lightData)
+  penumbra(scene)
   const cinema = direct({ cam, music, state, to, reduced, stage, select, current })
   const rig = cameraRig(cam, stage, guitar, reduced)
   let mode = 'seat',
@@ -79,7 +88,7 @@ export async function perform({ music, state, current, select, fallback }) {
       el.setAttribute('aria-pressed', el.dataset.go === mode)
     $('#cue').textContent =
       mode === 'seat'
-        ? 'Drag to explore'
+        ? 'Drag the stage to explore'
         : mode === 'trace'
           ? 'Early reflections · slow motion'
           : 'Drag to orbit · pinch or scroll to zoom'
@@ -104,6 +113,23 @@ export async function perform({ music, state, current, select, fallback }) {
   resize()
   const watcher = new ResizeObserver(resize)
   watcher.observe(main)
+  // The theatre tabs wrap below the masthead on narrow screens. Include
+  // both rows, phone safe areas and any user font scaling in the clearance.
+  const header = $('header'),
+    tabs = $('.modes')
+  const measure = () => {
+    const edge = Math.max(
+      header.getBoundingClientRect().bottom,
+      tabs.getBoundingClientRect().bottom,
+    )
+    if (edge > 0)
+      stage.style.setProperty(
+        '--header-end',
+        Math.ceil(edge - stage.getBoundingClientRect().top) + 'px',
+      )
+  }
+  const masthead = new ResizeObserver(measure)
+  for (const el of [stage, header, tabs]) masthead.observe(el, { box: 'border-box' })
   const span = () => {
     const [a, b] = [...pointers.values()]
     return Math.hypot(a.x - b.x, a.y - b.y)
@@ -156,7 +182,7 @@ export async function perform({ music, state, current, select, fallback }) {
     if (disposed || $('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return
     if (e.key === 'Escape') to('seat')
     if (mode === 'strings') {
-      if (!e.repeat && /^[1-6]$/.test(e.key)) instrument.strike(+e.key - 1)
+      if (!e.repeat && /^[1-6]$/.test(e.key)) instrument.strike(6 - Number(e.key))
       return
     }
     if (mode === 'orbit' || mode === 'trace') {
@@ -177,8 +203,9 @@ export async function perform({ music, state, current, select, fallback }) {
   to('seat')
   let score = notes
   const last = new Array(6)
-  let energy = 0,
-    prev = -1,
+  let prev = -1,
+    offset = 0,
+    rehearsing = false,
     idx = 0,
     first = true
   function animate(ms) {
@@ -186,48 +213,88 @@ export async function perform({ music, state, current, select, fallback }) {
     const time = mode === 'dedication' ? cinema.time() : music.time(),
       playing = state() === 'playing',
       wall = ms / 1000
+    const performanceTime = time === 0 && mode !== 'strings' ? music.leadIn() : time
     const events = music.score?.() || notes
-    if (time < prev || score !== events) {
+    if (performanceTime < prev || score !== events) {
       score = events
       last.fill(null)
       idx = 0
     }
-    prev = time
-    while (idx < score.length && score[idx].t <= time) {
+    prev = performanceTime
+    while (idx < score.length && score[idx].t <= performanceTime) {
       const n = score[idx++]
       last[n.s] = n
-      if (playing && time - n.t < 0.09) energy = Math.max(energy, n.v)
     }
     const m = mode === 'strings' ? instrument.update(wall) : null
-    if (m) energy = m.v * Math.exp(-6 * m.age)
-    if (reduced.matches) energy = 0
     const tick = reduced.matches ? 0 : wall
-    player.update(time, playing, score, tick, m, music.phraseTime(time))
-    guitar.userData.animate(last, time, playing, m, m ? instrument.guide() : -1, instrument.pull())
-    hall.update(tick, energy)
-    twilight(
-      music.phraseTime(time),
+    const part = m
+      ? 'manual'
+      : !playing && !time && ['idle', 'error'].includes(state())
+        ? 'wait'
+        : score === notes || music.joined()
+          ? 'concert'
+          : 'take'
+    // Pausing freezes the entire image. The score also drives string phase,
+    // lamp response and the painted sky while the timeline is being dragged.
+    const recital = !m && (playing || time > 0 || state() === 'paused')
+    const mark = music.phraseTime(time)
+    if (recital && !rehearsing) offset = tick
+    rehearsing = recital
+    const air = reduced.matches ? 0 : mode === 'dedication' ? mark : recital ? offset + time : tick
+    player.update(
+      performanceTime,
+      playing,
+      score,
       tick,
-      playing && !reduced.matches ? 1 : 0,
-      renderer.domElement.height,
+      m,
+      mark,
+      part,
+      music.phraseTime,
+      mode === 'dedication',
     )
-    illuminate(tick, energy)
-    resonate(time, playing, last, reduced.matches)
+    relight()
+    guitar.userData.animate(
+      last,
+      performanceTime,
+      recital,
+      m,
+      m ? instrument.guide() : -1,
+      instrument.pull(),
+    )
+    hall.update(
+      air,
+      recital ? performanceTime : 0,
+      score,
+      reduced.matches || !recital ? 0 : idx,
+      reduced.matches ? null : m,
+    )
+    const active =
+      recital && !reduced.matches
+        ? T.MathUtils.smoothstep(time, 0, 0.47) *
+          T.MathUtils.smoothstep(music.duration() - time, 0, 1.327)
+        : 0
+    twilight(mark, air, active, renderer.domElement.height)
+    illuminate(air)
+    resonate(time, recital, last, reduced.matches)
     const pose = mode === 'dedication' ? cinema.frame(time) : rig.update(ms)
     if (!rig.arriving) document.body.classList.remove('travelling')
     if (m && !rig.arriving) instrument.align()
     if (mode === 'dedication' || mode === 'trace' || mode === 'strings')
       music.pose(seats[seat].eye, [0, 1.625, 0])
     else music.pose(...pose)
-    hall.ceiling.visible = !rig.high
+    hall.ceiling.visible = mode === 'dedication' || !rig.high
     hall.prepare?.(cam)
     beams.update(mode === 'trace', seat, time, playing, rig.arriving, reduced.matches)
-    energy *= 0.86
-    cam.userData.clock = tick
+    cam.userData.clock = air
     cam.userData.light =
-      T.MathUtils.smoothstep(cam.userData.focus, 0.48, 2.5) * (mode === 'trace' ? 0.22 : 1)
+      T.MathUtils.smoothstep(
+        mode === 'dedication' ? cam.userData.beamDistance : cam.userData.focus,
+        0.48,
+        2.5,
+      ) * (mode === 'trace' ? 0.22 : 1)
+    renderer.shadowMap.needsUpdate = true
     reflect(scene, cam)
-    render(scene, cam)
+    render(scene, cam, mode === 'dedication' && cam.userData.rack ? occluders : null)
     if (first) {
       performance.mark('stage-ready')
       $('#scene').setAttribute('aria-hidden', 'true')
@@ -241,6 +308,7 @@ export async function perform({ music, state, current, select, fallback }) {
     disposed = true
     renderer.setAnimationLoop(null)
     watcher.disconnect()
+    masthead.disconnect()
     document.removeEventListener('keydown', key)
     instrument.leave()
     beams.leave()
